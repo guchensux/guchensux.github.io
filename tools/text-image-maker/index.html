@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文本模板图片生成器</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+
+<!-- 全局配置文件（已分离到 src/config.js） -->
+<script src="./config.js"></script>
+<!-- 导出轻量后处理 -->
+<script src="./export-sanitize.js"></script>
+
+<style>
+:root { --panel-bg: #fff; --border-color: #e0e0e0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #f0f4f8;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+    color: #333;
+}
+
+/* 布局控制 */
+body.layout-bottom { flex-direction: column; }
+body.layout-top { flex-direction: column-reverse; }
+body.layout-left { flex-direction: row-reverse; }
+body.layout-right { flex-direction: row; }
+
+/* ========== 预览区 ========== */
+.preview-area {
+    flex: 1;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+}
+
+#stage {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+#capture-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    background-color: #E2F0FF;
+}
+
+#preview-canvas { display: block; }
+
+#bg-img { display: none; }
+
+.overflow-tip {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: none;
+    background: rgba(231, 76, 60, 0.95);
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    padding: 8px 18px;
+    border-radius: 20px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    z-index: 20;
+    pointer-events: none;
+}
+
+/* ========== 控制面板 ========== */
+.control-panel {
+    background: var(--panel-bg);
+    padding: 15px 20px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    z-index: 10;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: all 0.3s;
+}
+
+body.layout-left .control-panel,
+body.layout-right .control-panel { width: 340px; height: 100vh; }
+
+body.layout-top .control-panel,
+body.layout-bottom .control-panel {
+    height: auto;
+    max-height: 35vh;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+
+body.layout-top .panel-section,
+body.layout-bottom .panel-section { flex: 1; min-width: 250px; }
+
+.panel-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fafafa;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #eee;
+}
+
+.panel-section h3 {
+    font-size: 14px;
+    color: #666;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.section-toggle-btn {
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    background: #eef3f8;
+    color: #666;
+    border: 1px solid #d5dfe9;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.section-toggle-btn:hover {
+    background: #e1eaf3;
+    color: #333;
+}
+
+.panel-section.collapsed {
+    gap: 0;
+    padding-bottom: 8px;
+}
+.panel-section.collapsed > :not(h3) {
+    display: none !important;
+}
+.panel-section.collapsed h3 {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group label,
+.form-group .field-label {
+    font-size: 12px;
+    font-weight: bold;
+    color: #555;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+textarea {
+    width: 100%;
+    height: 80px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    resize: vertical;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+input[type="range"] { width: 100%; cursor: pointer; }
+input[type="color"] { width: 100%; height: 30px; border: none; cursor: pointer; }
+select, input[type="number"] {
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+.checkbox-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+}
+.checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-weight: normal;
+}
+
+button {
+    padding: 8px 12px;
+    background: #5A9BE0;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: 0.2s;
+    font-family: inherit;
+}
+button:hover { background: #4A8BD0; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+button.primary {
+    background: #2ECC71;
+    font-weight: bold;
+    font-size: 15px;
+    width: 100%;
+    padding: 10px 12px;
+}
+button.primary:hover { background: #27AE60; }
+button.small { padding: 2px 6px; font-size: 11px; background: #7BAFE8; }
+
+/* 字号快速选择按钮 */
+.font-size-presets {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 1px;
+}
+.font-size-presets > * {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.preset-btn {
+    padding: 3px 9px;
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid #c9d8e8;
+    background: #f5f9ff;
+    color: #4a6a8a;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+    font-family: inherit;
+}
+.preset-btn:hover { background: #e4eefb; color: #2b5a8a; }
+.preset-btn.active {
+    background: #5A9BE0;
+    color: #fff;
+    border-color: #5A9BE0;
+    font-weight: bold;
+}
+
+.image-list { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.image-thumb {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: 0.2s;
+    background: #e8eef5;
+}
+.image-thumb:hover { border-color: #5A9BE0; }
+.image-thumb.active { border-color: #2ECC71; }
+
+/* 状态/命中提示：固定单行高度，避免页面行数变动，统一灰色显示 */
+.preset-info,
+.status-tip {
+    font-size: 11px;
+    color: #8a94a0;
+    font-weight: normal;
+    line-height: 18px;
+    height: 18px;
+    padding: 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.preset-info.hit { color: #27AE60; font-weight: bold; }
+.status-tip.ok,
+.status-tip.loading,
+.status-tip.error {
+    color: #8a94a0;
+    font-weight: normal;
+}
+
+/* ============================================================
+ * 🌟 模式切换 + 同字数多方案切换（同一行，高度固定，避免跳动）
+ * ============================================================ */
+.preset-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-height: 30px;
+    height: 30px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 0;
+}
+.preset-bar::-webkit-scrollbar { height: 4px; }
+.preset-bar::-webkit-scrollbar-thumb { background: #ccd6e2; border-radius: 2px; }
+.preset-bar::-webkit-scrollbar-track { background: transparent; }
+
+.mode-switch {
+    display: flex;
+    flex: 0 0 auto;
+    border: 1px solid #b8cce3;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.mode-btn {
+    padding: 3px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    border: none;
+    border-radius: 0;
+    background: #f5f9ff;
+    color: #4a6a8a;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+    transition: background .15s, color .15s;
+}
+.mode-btn:hover { background: #e4eefb; color: #2b5a8a; }
+.mode-btn.active {
+    background: #5A9BE0;
+    color: #fff;
+    font-weight: bold;
+}
+.mode-btn.active:hover { background: #5A9BE0; color: #fff; }
+
+.variant-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+}
+.variant-btn {
+    padding: 3px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid #b8cce3;
+    background: #f5f9ff;
+    color: #4a6a8a;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s, border-color .15s;
+    font-family: inherit;
+}
+.variant-btn:hover { background: #e4eefb; color: #2b5a8a; }
+.variant-btn.active {
+    background: #2ECC71;
+    color: #fff;
+    border-color: #2ECC71;
+    font-weight: bold;
+}
+</style>
+</head>
+<body>
+
+<!-- 预览区 -->
+<div class="preview-area" id="preview-area">
+    <div id="stage">
+        <div id="capture-container">
+            <canvas id="preview-canvas"></canvas>
+        </div>
+    </div>
+    <div class="overflow-tip" id="overflow-tip">⚠ 文字已超出画布范围，请减小字号或调整间距</div>
+</div>
+
+<!-- 控制面板 -->
+<div class="control-panel">
+    <div class="panel-section" id="section-content">
+        <h3><span>1. 内容与背景</span><button type="button" class="section-toggle-btn" data-target="section-content" onclick="const sec=document.getElementById('section-content');const c=sec.classList.toggle('collapsed');this.textContent=c?'展开':'收起';">收起</button></h3>
+        <div class="form-group">
+            <label for="text-input">输入文字 <button id="convert-width" class="small" type="button">转全角</button></label>
+            <textarea id="text-input">乘风破浪</textarea>
+            <div class="preset-info" id="preset-info"></div>
+            <!-- 🌟 模式切换 + 字数方案切换（同一行，固定高度） -->
+            <div class="preset-bar" id="preset-bar">
+                <div class="mode-switch" id="mode-switch">
+                    <button type="button" class="mode-btn active" data-mode="grid">田字格</button>
+                    <button type="button" class="mode-btn" data-mode="free">自由</button>
+                </div>
+                <div class="variant-bar" id="variant-bar"></div>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="bg-upload">自定义上传背景</label>
+            <input type="file" id="bg-upload" accept="image/*" style="font-size:12px;">
+            <div class="status-tip" id="bg-status-tip"></div>
+        </div>
+        <div id="bg-list-container" style="display:none;">
+            <div class="field-label">预设背景图片</div>
+            <div class="image-list" id="image-list"></div>
+        </div>
+    </div>
+
+    <div class="panel-section" id="section-style">
+        <h3><span>2. 字体与样式</span><button type="button" class="section-toggle-btn" data-target="section-style" onclick="const sec=document.getElementById('section-style');const c=sec.classList.toggle('collapsed');this.textContent=c?'展开':'收起';">收起</button></h3>
+        <div class="form-group">
+            <label for="font-family">字体</label>
+            <select id="font-family"></select>
+            <div class="status-tip" id="font-status-tip"></div>
+        </div>
+        <div class="checkbox-group">
+            <label for="style-grid"><input type="checkbox" id="style-grid"> 田字格</label>
+            <label for="style-italic"><input type="checkbox" id="style-italic"> 斜体</label>
+            <label for="style-bold"><input type="checkbox" id="style-bold"> 加粗</label>
+            <label for="style-strike"><input type="checkbox" id="style-strike"> 删除线</label>
+        </div>
+        <div style="display:flex; gap:10px;">
+            <div class="form-group" style="flex:1;">
+                <label for="text-color">文字颜色</label>
+                <input type="color" id="text-color">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label for="line-color">线条颜色</label>
+                <input type="color" id="line-color">
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-section" id="section-params">
+        <h3><span>3. 参数调节</span><button type="button" class="section-toggle-btn" data-target="section-params" onclick="const sec=document.getElementById('section-params');const c=sec.classList.toggle('collapsed');this.textContent=c?'展开':'收起';">收起</button></h3>
+
+        <div class="form-group">
+            <div class="field-label">字号快速选择</div>
+            <div class="font-size-presets" id="font-size-presets"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="font-size">字号大小: <span id="font-size-val">110</span> px</label>
+            <input type="range" id="font-size" min="16" max="250">
+        </div>
+        <div class="form-group">
+            <label for="text-ratio">文字大小比例 (占格子): <span id="text-ratio-val">0.80</span></label>
+            <input type="range" id="text-ratio" min="0.4" max="1.0" step="0.01">
+        </div>
+        <div class="form-group">
+            <label for="text-y-offset">文字垂直微调 (格内): <span id="text-y-offset-val">5</span> px</label>
+            <input type="range" id="text-y-offset" min="-30" max="30">
+        </div>
+        <div class="form-group">
+            <label for="block-offset-y">整体上下偏移 (画布内): <span id="block-offset-y-val">0</span> px</label>
+            <input type="range" id="block-offset-y" min="-300" max="300">
+        </div>
+        <div style="display:flex; gap:10px;">
+            <div class="form-group" style="flex:1;">
+                <label for="col-gap">列间距: <span id="col-gap-val">-2</span></label>
+                <input type="range" id="col-gap" min="-20.0" max="20.0" step="0.1">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label for="line-gap">行间距: <span id="line-gap-val">-2</span></label>
+                <input type="range" id="line-gap" min="-20.0" max="20.0" step="0.1">
+            </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+            <div class="form-group" style="flex:1;">
+                <label for="border-width">外框线宽: <span id="border-width-val">2</span></label>
+                <input type="range" id="border-width" min="0" max="10" step="0.5">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label for="dash-width">内虚线宽: <span id="dash-width-val">1</span></label>
+                <input type="range" id="dash-width" min="0" max="5" step="0.5">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label for="dash-density">虚线密度: <span id="dash-density-val">2</span></label>
+                <input type="range" id="dash-density" min="1" max="15">
+            </div>
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <h3>4. 导出设置</h3>
+        <div class="form-group">
+            <label for="resolution">清晰度倍率:</label>
+            <input type="number" id="resolution" step="0.5" min="1" max="5">
+        </div>
+        <button id="export-btn" class="primary">📥 导出高清图片</button>
+    </div>
+</div>
+
+<!-- 背景图加载器（隐藏） -->
+<img id="bg-img" alt="">
+
+<script>
+/* =========================================================
+ * 全局配置引用
+ * ========================================================= */
+const CONFIG = window.APP_CONFIG || {};
+const FREE_PARAMS = CONFIG.freeConfig || {};
+const GRID_PRESETS = (CONFIG.gridConfig && CONFIG.gridConfig.lengthPresets) || {};
+
+/* =========================================================
+ * 常量与状态
+ * ========================================================= */
+const PREVIEW_DPR    = Math.min(2, window.devicePixelRatio || 1);
+const MAX_CANVAS_AREA = 16000000;          // 约 16MP
+const FONT_SIZE_PRESETS = [70, 80, 90, 100, 110, 120, 130, 140, 150];
+const INITIAL_ONLINE_FONT_LIMIT = 3;       // 🌟 启动时最多预加载前 3 个本地不存在的在线字体
+const NETWORK_TIMEOUT_MS = Number(CONFIG.networkTimeout) > 0 ? Number(CONFIG.networkTimeout) : 5000;
+const BG_LOAD_CONCURRENCY = Math.max(1, Math.floor(Number(CONFIG.bgLoadConcurrency) || 2));
+
+/** 🌟 自动全角开关（默认开启） */
+let autoFullwidth = true;
+
+/** 🌟 极简兜底（配置文件中也没写时的最后防线） */
+const FALLBACK_DEFAULTS = {
+    textColor: "#5586FF", lineColor: "#7BAFE8",
+    fontSize: 110, textRatio: 0.8, colGap: 0, lineGap: 0,
+    textYOffset: 0, blockOffsetY: 0,
+    borderWidth: 2.5, dashWidth: 2.5, dashDensity: 6,
+    resolution: 2,
+    grid: true, italic: false, bold: false, strike: false, font: ""
+};
+
+/** 参与合并的全部参数名 */
+const PARAM_KEYS = [
+    'textColor', 'lineColor', 'fontSize', 'textRatio', 'colGap', 'lineGap',
+    'textYOffset', 'blockOffsetY', 'borderWidth', 'dashWidth', 'dashDensity',
+    'resolution', 'grid', 'italic', 'bold', 'strike', 'font'
+];
+
+let logicalW = CONFIG.logicalWidth || 1067;
+let logicalH = Math.round((CONFIG.logicalWidth || 1067) * 9 / 16);
+
+let previewCtx = null;
+let rafPending = false;
+
+/**
+ * 字体加载状态记录：真实 font-family (value) ->
+ * 'local' | 'loading' | 'loaded' | 'timeout' | 'failed'
+ */
+const fontStatus = new Map();
+/** 字体加载 Promise 缓存，防止重复请求 */
+const fontLoadPromises = new Map();
+/** 本地字体检测结果缓存 */
+const localFontCache = new Map();
+
+/** 背景图加载状态 */
+let bgLoadState = { status: 'idle', message: '' };
+let bgLoadSeq = 0;
+let activeBgController = null;
+let currentBgObjectUrl = null;
+/** 单张图片可用源缓存（源列表键 -> 已成功加载的最终可用 URL） */
+const resolvedBgSourceCache = new Map();
+
+/** 🌟 同字数多方案：记住每个预设 key 下选中的方案索引 */
+const variantSelections = new Map();
+
+/** 🌟 当前配置模式：'grid'（田字格） | 'free'（自由） */
+let currentMode = 'grid';
+
+/** 当前生效的"每行字数" */
+let currentCharsPerLine = 0;
+/** 上一次应用的配置标识 */
+let lastAppliedKey = undefined;
+
+/* =========================================================
+ * DOM 缓存
+ * ========================================================= */
+const els = {
+    previewArea  : document.getElementById('preview-area'),
+    stage        : document.getElementById('stage'),
+    container    : document.getElementById('capture-container'),
+    canvas       : document.getElementById('preview-canvas'),
+    bgImg        : document.getElementById('bg-img'),
+    overflowTip  : document.getElementById('overflow-tip'),
+
+    textInput    : document.getElementById('text-input'),
+    presetInfo   : document.getElementById('preset-info'),
+    presetBar    : document.getElementById('preset-bar'),
+    modeSwitch   : document.getElementById('mode-switch'),
+    variantBar   : document.getElementById('variant-bar'),
+    convertBtn   : document.getElementById('convert-width'),
+    bgUpload     : document.getElementById('bg-upload'),
+    bgStatusTip  : document.getElementById('bg-status-tip'),
+    bgListBox    : document.getElementById('bg-list-container'),
+    imageList    : document.getElementById('image-list'),
+
+    fontFamily   : document.getElementById('font-family'),
+    fontStatusTip: document.getElementById('font-status-tip'),
+    styleGrid    : document.getElementById('style-grid'),
+    styleItalic  : document.getElementById('style-italic'),
+    styleBold    : document.getElementById('style-bold'),
+    styleStrike  : document.getElementById('style-strike'),
+    textColor    : document.getElementById('text-color'),
+    lineColor    : document.getElementById('line-color'),
+
+    presetsBox   : document.getElementById('font-size-presets'),
+    fontSize     : document.getElementById('font-size'),
+    textRatio    : document.getElementById('text-ratio'),
+    colGap       : document.getElementById('col-gap'),
+    lineGap      : document.getElementById('line-gap'),
+    textYOffset  : document.getElementById('text-y-offset'),
+    blockOffsetY : document.getElementById('block-offset-y'),
+    borderWidth  : document.getElementById('border-width'),
+    dashWidth    : document.getElementById('dash-width'),
+    dashDensity  : document.getElementById('dash-density'),
+
+    fontSizeVal    : document.getElementById('font-size-val'),
+    textRatioVal   : document.getElementById('text-ratio-val'),
+    colGapVal      : document.getElementById('col-gap-val'),
+    lineGapVal     : document.getElementById('line-gap-val'),
+    yOffsetVal     : document.getElementById('text-y-offset-val'),
+    blockOffsetVal : document.getElementById('block-offset-y-val'),
+    borderWidthVal : document.getElementById('border-width-val'),
+    dashWidthVal   : document.getElementById('dash-width-val'),
+    dashDensityVal : document.getElementById('dash-density-val'),
+
+    resolution   : document.getElementById('resolution'),
+    exportBtn    : document.getElementById('export-btn')
+};
+
+/* =========================================================
+ * 通用异步超时工具
+ * ========================================================= */
+function withTimeout(promise, ms, timeoutMessage = 'TIMEOUT') {
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            const err = new Error(timeoutMessage);
+            err.code = 'TIMEOUT';
+            reject(err);
+        }, ms);
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+        if (timer) clearTimeout(timer);
+    });
+}
+
+async function fetchWithTimeout(url, options = {}, ms = NETWORK_TIMEOUT_MS, parentSignal = null) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+
+    const onParentAbort = () => controller.abort();
+    if (parentSignal) {
+        if (parentSignal.aborted) {
+            clearTimeout(timer);
+            const abortErr = new Error('ABORTED');
+            abortErr.code = 'ABORTED';
+            throw abortErr;
+        }
+        parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+
+    try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        return res;
+    } catch (err) {
+        if (parentSignal && parentSignal.aborted) {
+            const abortErr = new Error('ABORTED');
+            abortErr.code = 'ABORTED';
+            throw abortErr;
+        }
+        if (err && err.name === 'AbortError') {
+            const timeoutErr = new Error('FETCH_TIMEOUT');
+            timeoutErr.code = 'TIMEOUT';
+            throw timeoutErr;
+        }
+        throw err;
+    } finally {
+        clearTimeout(timer);
+        if (parentSignal) {
+            parentSignal.removeEventListener('abort', onParentAbort);
+        }
+    }
+}
+
+/* =========================================================
+ * 🌟 字体项归一化 & 本地字体检测 & 下拉样式同步
+ * ========================================================= */
+function normalizeFontItem(item) {
+    if (typeof item === 'string') {
+        return { label: item, value: item };
+    }
+    if (item && typeof item === 'object') {
+        const value = String(item.value ?? item.font ?? item.label ?? '').trim();
+        const label = String(item.label ?? item.name ?? value).trim();
+        return { label: label || value, value };
+    }
+    return { label: '', value: '' };
+}
+
+function getNormalizedFonts() {
+    return (CONFIG.availableFonts || [])
+        .map(normalizeFontItem)
+        .filter(f => f.value !== '');
+}
+
+const GENERIC_FONT_FAMILIES = new Set([
+    'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif'
+]);
+
+const fontDetectCanvas = document.createElement('canvas');
+const fontDetectCtx = fontDetectCanvas.getContext('2d');
+
+/**
+ * 🌟 检测本地系统是否已安装指定 font-family（在加载任何在线 @font-face 前调用）
+ */
+function isLocalFontAvailable(fontName) {
+    const cleanName = String(fontName || '').trim().replace(/^["']|["']$/g, '');
+    if (!cleanName) return false;
+    if (GENERIC_FONT_FAMILIES.has(cleanName.toLowerCase())) return true;
+    if (localFontCache.has(cleanName)) return localFontCache.get(cleanName);
+
+    if (!fontDetectCtx) return false;
+
+    const testText = '乘风破浪永字八法1234567890abcdefghijklmnopqrstuvwxyzWMi@#%&';
+    const baseFamilies = ['monospace', 'sans-serif', 'serif'];
+    const baseWidths = {};
+
+    for (const base of baseFamilies) {
+        fontDetectCtx.font = `72px ${base}`;
+        baseWidths[base] = fontDetectCtx.measureText(testText).width;
+    }
+
+    const detected = baseFamilies.some(base => {
+        fontDetectCtx.font = `72px "${cleanName}", ${base}`;
+        return Math.abs(fontDetectCtx.measureText(testText).width - baseWidths[base]) > 0.1;
+    });
+
+    localFontCache.set(cleanName, detected);
+    return detected;
+}
+
+/**
+ * 🌟 为每个下拉选项应用其真实字体（未加载完成时回退系统默认字体）
+ */
+function applyOptionFontStyle(opt, fontValue, status) {
+    const isReady = status === 'local' || status === 'loaded' || GENERIC_FONT_FAMILIES.has(fontValue.toLowerCase());
+    if (isReady && fontValue) {
+        opt.style.fontFamily = `"${fontValue}", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    } else {
+        opt.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    }
+}
+
+function updateSelectFontStyle() {
+    if (!els.fontFamily) return;
+    const fontValue = els.fontFamily.value;
+    const status = fontStatus.get(fontValue);
+    applyOptionFontStyle(els.fontFamily, fontValue, status);
+}
+
+/* =========================================================
+ * 工具：字数 / 全半角
+ * ========================================================= */
+function countTextChars(text) {
+    return String(text).replace(/[\r\n]/g, '').length;
+}
+
+function charWidthFactor(ch) {
+    if (!ch) return 1;
+    const code = ch.codePointAt(0);
+    if (code === 0x00A0) return 0.5;
+    if (code <= 0x7F) return 0.5;
+    if (code >= 0xFF61 && code <= 0xFFDC) return 0.5;
+    if (code >= 0xFFE8 && code <= 0xFFEE) return 0.5;
+    return 1;
+}
+
+function isBlankChar(ch) {
+    return ch === ' ' || ch === ' ' || ch === '\t' || ch === '\u00A0';
+}
+
+function toFullwidth(str) {
+    let out = '';
+    for (const ch of String(str)) {
+        const code = ch.codePointAt(0);
+        if (code === 32) out += String.fromCharCode(12288);
+        else if (code > 32 && code < 127) out += String.fromCharCode(code + 65248);
+        else out += ch;
+    }
+    return out;
+}
+
+function toHalfwidth(str) {
+    let out = '';
+    for (const ch of String(str)) {
+        const code = ch.codePointAt(0);
+        if (code === 12288) out += ' ';
+        else if (code >= 0xFF01 && code <= 0xFF5E) out += String.fromCharCode(code - 65248);
+        else out += ch;
+    }
+    return out;
+}
+
+function applyAutoFullwidth() {
+    const text = els.textInput.value;
+    const converted = toFullwidth(text);
+    if (converted !== text) {
+        const start = els.textInput.selectionStart;
+        const end   = els.textInput.selectionEnd;
+        els.textInput.value = converted;
+        els.textInput.setSelectionRange(start, end);
+    }
+}
+
+function updateConvertBtn() {
+    if (autoFullwidth) {
+        els.convertBtn.textContent = '转半角';
+        els.convertBtn.dataset.mode = 'half';
+    } else {
+        els.convertBtn.textContent = '转全角';
+        els.convertBtn.dataset.mode = 'full';
+    }
+}
+
+/* =========================================================
+ * 按字数配置：解析与合并
+ * ========================================================= */
+function normalizeRangeKey(key) {
+    return String(key)
+        .replace(/\s+/g, '')
+        .replace(/[~～—–]|至/g, '-')
+        .replace(/＋/g, '+');
+}
+
+function matchRangeKey(key, count) {
+    const k = normalizeRangeKey(key);
+    let m;
+    if ((m = /^(\d+)\+$/.exec(k)))      return count >= parseInt(m[1], 10);
+    if ((m = /^(\d+)-$/.exec(k)))       return count <= parseInt(m[1], 10);
+    if ((m = /^(\d+)-(\d+)$/.exec(k)))  return count >= parseInt(m[1], 10) && count <= parseInt(m[2], 10);
+    return false;
+}
+
+function resolvePresetKey(count) {
+    const keys = Object.keys(GRID_PRESETS);
+    if (Object.prototype.hasOwnProperty.call(GRID_PRESETS, String(count))) {
+        return String(count);
+    }
+    for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (/^\d+$/.test(k)) continue;
+        if (matchRangeKey(k, count)) return k;
+    }
+    return null;
+}
+
+function getVariantsForKey(key) {
+    if (key === null) return [];
+    if (!Object.prototype.hasOwnProperty.call(GRID_PRESETS, key)) return [];
+    const v = GRID_PRESETS[key];
+    if (v === undefined || v === null) return [];
+    return Array.isArray(v) ? v : [v];
+}
+
+function getVariantIndex(key, count) {
+    if (count <= 1) return 0;
+    const saved = variantSelections.get(key);
+    if (typeof saved === 'number' && saved >= 0 && saved < count) return saved;
+    return 0;
+}
+
+function mergeParams(preset) {
+    const out = {};
+    for (let i = 0; i < PARAM_KEYS.length; i++) {
+        const k = PARAM_KEYS[i];
+        let v = preset ? preset[k] : undefined;
+        if (v === undefined || v === null || v === '') v = FREE_PARAMS[k];
+        if (v === undefined || v === null || v === '') v = FALLBACK_DEFAULTS[k];
+        out[k] = v;
+    }
+    return out;
+}
+
+function resolveCharsPerLine(text, preset) {
+    if (!preset) return 0;
+
+    if (preset.charsPerLine !== undefined && preset.charsPerLine !== null && preset.charsPerLine !== '') {
+        const cpl = Number(preset.charsPerLine);
+        if (!isNaN(cpl)) return cpl > 0 ? Math.floor(cpl) : 0;
+    }
+
+    if (preset.rows !== undefined && preset.rows !== null) {
+        const rows = Number(preset.rows);
+        if (!isNaN(rows) && rows > 0) {
+            const n = countTextChars(text);
+            if (n > 0) return Math.ceil(n / rows);
+        }
+    }
+
+    return 0;
+}
+
+function applyParamsToUI(p) {
+    els.textColor.value    = p.textColor;
+    els.lineColor.value    = p.lineColor;
+    els.fontSize.value     = p.fontSize;
+    els.textRatio.value    = p.textRatio;
+    els.colGap.value       = p.colGap;
+    els.lineGap.value      = p.lineGap;
+    els.textYOffset.value  = p.textYOffset;
+    els.blockOffsetY.value = p.blockOffsetY;
+    els.borderWidth.value  = p.borderWidth;
+    els.dashWidth.value    = p.dashWidth;
+    els.dashDensity.value  = p.dashDensity;
+    els.resolution.value   = p.resolution;
+
+    els.styleGrid.checked   = !!p.grid;
+    els.styleItalic.checked = !!p.italic;
+    els.styleBold.checked   = !!p.bold;
+    els.styleStrike.checked = !!p.strike;
+
+    if (p.font) {
+        const targetFontValue = normalizeFontItem(p.font).value;
+        const exists = Array.from(els.fontFamily.options).some(o => o.value === targetFontValue);
+        if (exists) {
+            els.fontFamily.value = targetFontValue;
+            markFontOptions();
+            ensureOnlineFontLoaded(targetFontValue, els.textInput.value).then(() => {
+                scheduleRender();
+            });
+        }
+    }
+
+    updatePresetActive(els.fontSize.value);
+}
+
+function updatePresetInfo(count, key, preset, idx, total, isFree) {
+    const box = els.presetInfo;
+    if (!box) return;
+
+    if (isFree) {
+        box.classList.add('hit');
+        box.textContent = `共 ${count} 字 · 自由配置（换行由回车决定）`;
+        return;
+    }
+
+    if (key === null) {
+        box.classList.remove('hit');
+        box.textContent = `共 ${count} 字 · 未匹配到字数配置，使用自由配置兜底`;
+        return;
+    }
+
+    box.classList.add('hit');
+    const name = (preset && preset.name) ? preset.name : key;
+    const idxLabel = total > 1 ? `（方案 ${idx + 1}/${total}）` : '';
+    box.textContent = `共 ${count} 字 · 命中配置「${key}」· ${name}${idxLabel}`;
+}
+
+function buildVariantButtons(variants, currentIdx, key) {
+    const box = els.variantBar;
+    if (!box) return;
+
+    box.innerHTML = '';
+    if (!variants || variants.length <= 1) return;
+
+    variants.forEach((v, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'variant-btn' + (i === currentIdx ? ' active' : '');
+        btn.textContent = v.name || `方案 ${i + 1}`;
+        btn.addEventListener('click', () => {
+            variantSelections.set(key, i);
+            lastAppliedKey = undefined;
+            syncParamsFromText(true);
+            scheduleRender();
+        });
+        box.appendChild(btn);
+    });
+}
+
+function syncParamsFromText(force) {
+    const text  = els.textInput.value;
+    const count = countTextChars(text);
+
+    if (currentMode === 'free') {
+        currentCharsPerLine = 0;
+        const merged = mergeParams(null);
+
+        if (force || lastAppliedKey !== 'free') {
+            lastAppliedKey = 'free';
+            applyParamsToUI(merged);
+        }
+
+        updatePresetInfo(count, null, null, 0, 0, true);
+        buildVariantButtons([], 0, null);
+        return merged;
+    }
+
+    const key      = resolvePresetKey(count);
+    const variants = getVariantsForKey(key);
+    const idx      = getVariantIndex(key, variants.length);
+    const preset   = variants.length > 0 ? variants[idx] : null;
+
+    currentCharsPerLine = resolveCharsPerLine(text, preset);
+
+    const merged = mergeParams(preset);
+
+    const uiKey = `grid#${key === null ? 'default' : key}#${idx}`;
+    if (force || uiKey !== lastAppliedKey) {
+        lastAppliedKey = uiKey;
+        applyParamsToUI(merged);
+    }
+
+    updatePresetInfo(count, key, preset, idx, variants.length, false);
+    buildVariantButtons(variants, idx, key);
+    return merged;
+}
+
+function setMode(mode) {
+    if (mode !== 'grid' && mode !== 'free') return;
+    if (currentMode === mode) return;
+
+    currentMode = mode;
+    lastAppliedKey = undefined;
+
+    Array.from(els.modeSwitch.querySelectorAll('.mode-btn')).forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+    });
+
+    syncParamsFromText(true);
+    scheduleRender();
+}
+
+function layoutLines(text, charsPerLine) {
+    const lines = String(text).split(/\r?\n/);
+    const cpl = Math.floor(Number(charsPerLine)) || 0;
+    if (cpl <= 0) return lines;
+
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.length === 0) { out.push(''); continue; }
+        for (let j = 0; j < line.length; j += cpl) {
+            out.push(line.slice(j, j + cpl));
+        }
+    }
+    return out;
+}
+
+/* =========================================================
+ * 🌟 字体状态文案（精简提示） & 异步加载（本地优先 + 超时）
+ * ========================================================= */
+function markFontOptions() {
+    if (!els.fontFamily) return;
+    Array.from(els.fontFamily.options).forEach(opt => {
+        const fontValue = opt.value;
+        const baseLabel = opt.dataset.label || opt.textContent.replace(/（[^（）]+）$/, '');
+        const status = fontStatus.get(fontValue);
+
+        if (status === 'local') {
+            opt.textContent = `${baseLabel}（本地）`;
+        } else if (status === 'loading') {
+            opt.textContent = `${baseLabel}（加载中）`;
+        } else if (status === 'timeout') {
+            opt.textContent = `${baseLabel}（超时）`;
+        } else if (status === 'failed') {
+            opt.textContent = `${baseLabel}（失败）`;
+        } else {
+            opt.textContent = baseLabel;
+        }
+
+        applyOptionFontStyle(opt, fontValue, status);
+    });
+    updateSelectFontStyle();
+    updateFontStatusTip();
+}
+
+function updateFontStatusTip() {
+    const tip = els.fontStatusTip;
+    if (!tip || !els.fontFamily) return;
+
+    const fontValue = els.fontFamily.value;
+    const status = fontStatus.get(fontValue);
+    tip.className = 'status-tip';
+
+    if (status === 'local') {
+        tip.classList.add('ok');
+        tip.textContent = '使用本地字体';
+    } else if (status === 'loading') {
+        tip.classList.add('loading');
+        tip.textContent = '字体加载中…';
+    } else if (status === 'timeout') {
+        tip.classList.add('error');
+        tip.textContent = '加载超时，已用默认字体';
+    } else if (status === 'failed') {
+        tip.classList.add('error');
+        tip.textContent = '加载失败，已用默认字体';
+    } else if (status === 'loaded') {
+        tip.classList.add('ok');
+        tip.textContent = '在线字体已就绪';
+    } else {
+        tip.textContent = '';
+    }
+}
+
+async function loadFontCSS(main, fallback) {
+    const tryLoad = async (url) => {
+        const res = await fetchWithTimeout(url, { method: 'GET', mode: 'cors' }, NETWORK_TIMEOUT_MS);
+        if (!res.ok) {
+            const err = new Error('HTTP ' + res.status);
+            err.code = 'HTTP_ERROR';
+            throw err;
+        }
+
+        const cssText = await res.text();
+        const baseUrl = url.replace(/[^/]*\.css(?:\?.*)?$/i, '');
+
+        const rewritten = cssText.replace(
+            /url\(\s*(['"]?)([^'")]+)\1\s*\)/g,
+            (match, quote, u) => {
+                if (/^(https?:)?\/\//i.test(u) || u.startsWith('data:')) return match;
+                return `url("${baseUrl}${u.replace(/^\.\//, '')}")`;
+            }
+        );
+
+        const style = document.createElement('style');
+        style.textContent = rewritten;
+        document.head.appendChild(style);
+    };
+
+    try {
+        await tryLoad(main);
+        return { ok: true, reason: 'loaded' };
+    } catch (e) {
+        console.warn('主字体 CSS 加载异常:', main, e);
+        if (fallback) {
+            try {
+                await tryLoad(fallback);
+                return { ok: true, reason: 'loaded' };
+            } catch (e2) {
+                console.error('备用字体 CSS 加载异常:', fallback, e2);
+                const isTimeout = (e && e.code === 'TIMEOUT') || (e2 && e2.code === 'TIMEOUT');
+                return { ok: false, reason: isTimeout ? 'timeout' : 'failed' };
+            }
+        }
+        return { ok: false, reason: (e && e.code === 'TIMEOUT') ? 'timeout' : 'failed' };
+    }
+}
+
+/**
+ * 🌟 按需加载单个字体：
+ *   1. 先检测本地是否存在；存在则直接标记 'local' 并跳过所有网络下载
+ *   2. 本地不存在时，拉取在线 CSS 并带超时等待字体文件就绪
+ */
+async function ensureOnlineFontLoaded(fontValue, sampleText = '') {
+    if (!fontValue) return true;
+
+    // 1. 优先检查本地是否已有该字体
+    if (fontStatus.get(fontValue) === 'local' || isLocalFontAvailable(fontValue)) {
+        fontStatus.set(fontValue, 'local');
+        markFontOptions();
+        return true;
+    }
+
+    const list = CONFIG.onlineFonts || [];
+    const entry = list.find(f => (f.value || f.name) === fontValue);
+    const chars = String(sampleText || (els.textInput ? els.textInput.value : '') || '').replace(/[\r\n]/g, '');
+
+    if (!entry) {
+        if (!fontStatus.has(fontValue)) {
+            fontStatus.set(fontValue, 'failed');
+            markFontOptions();
+        }
+        return false;
+    }
+
+    // 2. 若之前已超时或失败，不再阻塞，直接返回
+    const prevStatus = fontStatus.get(fontValue);
+    if (prevStatus === 'timeout' || prevStatus === 'failed') {
+        markFontOptions();
+        return false;
+    }
+
+    if (!fontLoadPromises.has(fontValue)) {
+        fontStatus.set(fontValue, 'loading');
+        markFontOptions();
+
+        const promise = (async () => {
+            const cssRes = await loadFontCSS(entry.mainCss, entry.fallbackCss);
+            if (!cssRes.ok) {
+                fontStatus.set(fontValue, cssRes.reason);
+                return false;
+            }
+
+            if (document.fonts) {
+                try {
+                    const loadTask = chars
+                        ? document.fonts.load(`16px "${fontValue}"`, chars)
+                        : document.fonts.load(`16px "${fontValue}"`);
+                    const loadedFaces = await withTimeout(loadTask, NETWORK_TIMEOUT_MS, 'FONT_FACE_TIMEOUT');
+                    if (Array.isArray(loadedFaces) && loadedFaces.length === 0 && chars.length > 0) {
+                        fontStatus.set(fontValue, 'failed');
+                        return false;
+                    }
+                } catch (err) {
+                    console.warn('字体文件加载超时或失败:', fontValue, err);
+                    fontStatus.set(fontValue, (err && err.code === 'TIMEOUT') ? 'timeout' : 'failed');
+                    return false;
+                }
+            }
+
+            fontStatus.set(fontValue, 'loaded');
+            return true;
+        })();
+
+        fontLoadPromises.set(fontValue, promise);
+    }
+
+    const ok = await fontLoadPromises.get(fontValue);
+
+    // 若 CSS 已加载且本次新增了未加载分片的字符，带超时补拉对应字符分片
+    if (ok && document.fonts && chars) {
+        try {
+            await withTimeout(
+                document.fonts.load(`16px "${fontValue}"`, chars),
+                NETWORK_TIMEOUT_MS,
+                'FONT_SUBSET_TIMEOUT'
+            );
+        } catch (err) {
+            console.warn('字体字符分片补充加载超时:', fontValue, err);
+        }
+    }
+
+    markFontOptions();
+    return ok;
+}
+
+/**
+ * 🌟 启动时：
+ *   - 先扫描所有配置的字体，标记本地已安装的字体
+ *   - 再仅对“本地没有”的前 3 个在线字体发起网络预加载
+ */
+async function loadInitialOnlineFonts() {
+    getNormalizedFonts().forEach(item => {
+        if (isLocalFontAvailable(item.value)) {
+            fontStatus.set(item.value, 'local');
+        }
+    });
+    markFontOptions();
+
+    const list = CONFIG.onlineFonts || [];
+    const needRemote = list.filter(f => !isLocalFontAvailable(f.value || f.name));
+    const topThree = needRemote.slice(0, INITIAL_ONLINE_FONT_LIMIT);
+    const currentText = els.textInput ? els.textInput.value : '';
+
+    await Promise.all(topThree.map(async (f) => {
+        const fontValue = f.value || f.name;
+        await ensureOnlineFontLoaded(fontValue, currentText);
+    }));
+
+    const activeFont = els.fontFamily ? els.fontFamily.value : '';
+    if (activeFont && !isLocalFontAvailable(activeFont)) {
+        await ensureOnlineFontLoaded(activeFont, currentText);
+    }
+}
+
+/* =========================================================
+ * Canvas 尺寸 / 预览缩放
+ * ========================================================= */
+function updateCanvasSize() {
+    const w = Math.max(1, Math.round(logicalW * PREVIEW_DPR));
+    const h = Math.max(1, Math.round(logicalH * PREVIEW_DPR));
+
+    if (els.canvas.width !== w)  els.canvas.width  = w;
+    if (els.canvas.height !== h) els.canvas.height = h;
+
+    els.canvas.style.width  = logicalW + 'px';
+    els.canvas.style.height = logicalH + 'px';
+
+    els.container.style.width  = logicalW + 'px';
+    els.container.style.height = logicalH + 'px';
+
+    previewCtx = els.canvas.getContext('2d');
+}
+
+function fitStage() {
+    if (!logicalW || !logicalH) return;
+
+    const pad = 40;
+    const availW = Math.max(50, els.previewArea.clientWidth  - pad);
+    const availH = Math.max(50, els.previewArea.clientHeight - pad);
+
+    const scale = Math.min(availW / logicalW, availH / logicalH, 1);
+
+    els.stage.style.width  = (logicalW * scale) + 'px';
+    els.stage.style.height = (logicalH * scale) + 'px';
+
+    els.container.style.transform = `scale(${scale})`;
+}
+
+/* =========================================================
+ * 参数读取 / 标签更新
+ * ========================================================= */
+function readParams() {
+    const fallbackFont = normalizeFontItem(CONFIG.defaultFont).value || 'sans-serif';
+    return {
+        text         : els.textInput.value,
+        charsPerLine : currentCharsPerLine,
+        size         : parseFloat(els.fontSize.value)      || 16,
+        ratio        : parseFloat(els.textRatio.value)     || 0.8,
+        colGap       : parseFloat(els.colGap.value)        || 0,
+        lineGap      : parseFloat(els.lineGap.value)       || 0,
+        yOffset      : parseFloat(els.textYOffset.value)   || 0,
+        blockOffsetY : parseFloat(els.blockOffsetY.value)  || 0,
+        borderWidth  : parseFloat(els.borderWidth.value)   || 0,
+        dashWidth    : parseFloat(els.dashWidth.value)     || 0,
+        dashDensity  : parseFloat(els.dashDensity.value)   || 0,
+        textColor    : els.textColor.value,
+        lineColor    : els.lineColor.value,
+        font         : els.fontFamily.value || fallbackFont,
+        grid         : els.styleGrid.checked,
+        italic       : els.styleItalic.checked,
+        bold         : els.styleBold.checked,
+        strike       : els.styleStrike.checked
+    };
+}
+
+function updateLabels(p) {
+    els.fontSizeVal.textContent    = p.size;
+    els.textRatioVal.textContent   = p.ratio.toFixed(2);
+    els.colGapVal.textContent      = p.colGap;
+    els.lineGapVal.textContent     = p.lineGap;
+    els.yOffsetVal.textContent     = p.yOffset;
+    els.blockOffsetVal.textContent = p.blockOffsetY;
+    els.borderWidthVal.textContent = p.borderWidth;
+    els.dashWidthVal.textContent   = p.dashWidth;
+    els.dashDensityVal.textContent = p.dashDensity;
+}
+
+/* =========================================================
+ * 核心绘制
+ * ========================================================= */
+function drawScene(ctx, W, H, p) {
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+
+    // 背景
+    if (els.bgImg.complete && els.bgImg.naturalWidth > 0) {
+        ctx.drawImage(els.bgImg, 0, 0, W, H);
+    } else {
+        ctx.fillStyle = '#E2F0FF';
+        ctx.fillRect(0, 0, W, H);
+    }
+
+    // 布局
+    const boxSize  = p.size / p.ratio;
+    const lineStep = boxSize + p.lineGap;
+
+    const lines = layoutLines(p.text, p.charsPerLine).map(l => Array.from(l));
+
+    const lineWidths = lines.map(chars => {
+        let w = 0;
+        for (let i = 0; i < chars.length; i++) {
+            w += boxSize * charWidthFactor(chars[i]);
+        }
+        if (chars.length > 1) w += (chars.length - 1) * p.colGap;
+        return w;
+    });
+
+    const totalW = lineWidths.reduce((m, w) => Math.max(m, w), 0);
+    const totalH = lines.length > 0
+        ? lines.length * boxSize + (lines.length - 1) * p.lineGap
+        : 0;
+
+    const startY = (H - totalH) / 2 + p.blockOffsetY;
+
+    const fontStr =
+        `${p.italic ? 'italic ' : ''}${p.bold ? 'bold ' : ''}` +
+        `${p.size}px "${p.font}", "Microsoft YaHei", sans-serif`;
+
+    ctx.font = fontStr;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let r = 0; r < lines.length; r++) {
+        const chars = lines[r];
+        if (chars.length === 0) continue;
+
+        const y = startY + r * lineStep;
+        let x = (W - lineWidths[r]) / 2;
+
+        for (let c = 0; c < chars.length; c++) {
+            const ch = chars[c];
+            const cw = boxSize * charWidthFactor(ch);
+
+            if (!isBlankChar(ch)) {
+                if (p.grid && p.borderWidth > 0) {
+                    ctx.strokeStyle = p.lineColor;
+                    ctx.lineWidth   = p.borderWidth;
+                    ctx.strokeRect(x, y, cw, boxSize);
+                }
+
+                if (p.grid && p.dashWidth > 0 && p.dashDensity > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = p.lineColor;
+                    ctx.lineWidth   = p.dashWidth;
+                    ctx.setLineDash([p.dashDensity, p.dashDensity]);
+
+                    const cx = x + cw / 2;
+                    const cy = y + boxSize / 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x, cy);              ctx.lineTo(x + cw, cy);
+                    ctx.moveTo(cx, y);              ctx.lineTo(cx, y + boxSize);
+                    ctx.moveTo(x, y);               ctx.lineTo(x + cw, y + boxSize);
+                    ctx.moveTo(x + cw, y);          ctx.lineTo(x, y + boxSize);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                const tx = x + cw / 2;
+                const ty = y + boxSize / 2 + p.yOffset;
+                ctx.fillStyle = p.textColor;
+                ctx.fillText(ch, tx, ty);
+
+                if (p.strike) {
+                    const tw = Math.min(ctx.measureText(ch).width, cw);
+                    const lh = Math.max(1, p.size * 0.06);
+                    ctx.fillRect(tx - tw / 2, ty - lh / 2, tw, lh);
+                }
+            }
+
+            x += cw + p.colGap;
+        }
+    }
+
+    ctx.restore();
+
+    return {
+        overflow: totalW > W + 0.5 || totalH > H + 0.5
+    };
+}
+
+/* =========================================================
+ * 渲染调度
+ * ========================================================= */
+function render() {
+    const p = readParams();
+    updateLabels(p);
+
+    if (!previewCtx || !logicalW || !logicalH) return;
+
+    previewCtx.setTransform(PREVIEW_DPR, 0, 0, PREVIEW_DPR, 0, 0);
+    const { overflow } = drawScene(previewCtx, logicalW, logicalH, p);
+
+    els.overflowTip.style.display = overflow ? 'block' : 'none';
+}
+
+function scheduleRender() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+        rafPending = false;
+        render();
+    });
+}
+
+/* =========================================================
+ * 🌟 多来源、可配置线程数（分批并发、按序加载）的背景图引擎
+ * ========================================================= */
+
+/**
+ * 归一化背景图配置项：支持 string | string[] | { name, urls: string[], url?: string }
+ */
+function normalizeBgItem(item) {
+    if (!item) return { name: '', urls: [] };
+    if (typeof item === 'string') {
+        const u = item.trim();
+        return { name: u, urls: u ? [u] : [] };
+    }
+    if (Array.isArray(item)) {
+        const urls = item.map(u => String(u || '').trim()).filter(Boolean);
+        return { name: urls[0] || '', urls };
+    }
+    if (typeof item === 'object') {
+        let urls = [];
+        if (Array.isArray(item.urls)) {
+            urls = item.urls.map(u => String(u || '').trim()).filter(Boolean);
+        } else if (Array.isArray(item.sources)) {
+            urls = item.sources.map(u => String(u || '').trim()).filter(Boolean);
+        } else if (item.url) {
+            urls = [String(item.url).trim()].filter(Boolean);
+        }
+        return {
+            name: String(item.name || item.label || urls[0] || '').trim(),
+            urls
+        };
+    }
+    return { name: '', urls: [] };
+}
+
+function getBgCacheKey(urls) {
+    return urls.join('||');
+}
+
+function updateBgStatusTip(status, text) {
+    bgLoadState = { status, message: text || '' };
+    const tip = els.bgStatusTip;
+    if (!tip) return;
+
+    tip.className = 'status-tip';
+    if (!text) {
+        tip.textContent = '';
+        return;
+    }
+    if (status === 'loading') tip.classList.add('loading');
+    else if (status === 'error' || status === 'timeout') tip.classList.add('error');
+    else if (status === 'loaded') tip.classList.add('ok');
+
+    tip.textContent = text;
+}
+
+/**
+ * 加载单个图片 URL（支持 abort 中止剩余同批请求，成功返回 { loadUrl, revokeUrl }）
+ */
+async function fetchSingleImageSource(url, parentSignal) {
+    if (url.startsWith('data:') || url.startsWith('blob:')) {
+        return { loadUrl: url, revokeUrl: null };
+    }
+
+    const res = await fetchWithTimeout(
+        url,
+        { method: 'GET', mode: 'cors' },
+        NETWORK_TIMEOUT_MS,
+        parentSignal
+    );
+
+    if (!res.ok) {
+        const err = new Error('HTTP ' + res.status);
+        err.code = 'HTTP_ERROR';
+        throw err;
+    }
+
+    const blob = await withTimeout(res.blob(), NETWORK_TIMEOUT_MS, 'BLOB_TIMEOUT');
+    if (parentSignal && parentSignal.aborted) {
+        const abortErr = new Error('ABORTED');
+        abortErr.code = 'ABORTED';
+        throw abortErr;
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    return { loadUrl: objectUrl, revokeUrl: objectUrl };
+}
+
+/**
+ * 兜底：若目标站点未开启 CORS 导致 fetch 失败，尝试直接用 <img> 探测加载
+ */
+function probeImageViaElement(url, parentSignal) {
+    return new Promise((resolve, reject) => {
+        if (parentSignal && parentSignal.aborted) {
+            const abortErr = new Error('ABORTED');
+            abortErr.code = 'ABORTED';
+            reject(abortErr);
+            return;
+        }
+
+        const tester = new Image();
+        let finished = false;
+
+        const cleanup = () => {
+            clearTimeout(timer);
+            tester.onload = null;
+            tester.onerror = null;
+            if (parentSignal) {
+                parentSignal.removeEventListener('abort', onAbort);
+            }
+        };
+
+        const onAbort = () => {
+            if (finished) return;
+            finished = true;
+            tester.src = '';
+            cleanup();
+            const abortErr = new Error('ABORTED');
+            abortErr.code = 'ABORTED';
+            reject(abortErr);
+        };
+
+        const timer = setTimeout(() => {
+            if (finished) return;
+            finished = true;
+            tester.src = '';
+            cleanup();
+            const timeoutErr = new Error('IMG_TIMEOUT');
+            timeoutErr.code = 'TIMEOUT';
+            reject(timeoutErr);
+        }, NETWORK_TIMEOUT_MS);
+
+        if (parentSignal) {
+            parentSignal.addEventListener('abort', onAbort, { once: true });
+        }
+
+        tester.onload = () => {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            resolve({ loadUrl: url, revokeUrl: null });
+        };
+
+        tester.onerror = () => {
+            if (finished) return;
+            finished = true;
+            cleanup();
+            const err = new Error('IMG_ERROR');
+            err.code = 'IMG_ERROR';
+            reject(err);
+        };
+
+        tester.src = url;
+    });
+}
+
+/**
+ * 加载单个来源（优先 fetch 可真实取消，CORS 受限时无缝回退到 Image 标签）
+ */
+async function loadOneCandidateSource(url, parentSignal) {
+    try {
+        return await fetchSingleImageSource(url, parentSignal);
+    } catch (err) {
+        if (err && (err.code === 'ABORTED' || err.code === 'TIMEOUT')) {
+            throw err;
+        }
+        // 非超时、非取消（如跨域 CORS 限制或 file:// 协议），回退到 <img> 探测
+        return await probeImageViaElement(url, parentSignal);
+    }
+}
+
+/**
+ * 按批次（每批 concurrency 个线程）并发竞速多个来源：
+ *   - 批内任一来源成功：立即 abort 本批其余线程，不再请求后续批次，直接返回成功结果
+ *   - 批内全部失败/超时：继续下一批（如 1-2 失败则继续 3-4）
+ */
+async function raceBgSourcesInBatches(urls, concurrency, outerSignal, onBatchProgress) {
+    const cleanUrls = urls.map(u => String(u || '').trim()).filter(Boolean);
+    const total = cleanUrls.length;
+    if (total === 0) {
+        const err = new Error('EMPTY_URLS');
+        err.code = 'FAILED';
+        throw err;
+    }
+
+    let hadTimeout = false;
+
+    for (let start = 0; start < total; start += concurrency) {
+        if (outerSignal && outerSignal.aborted) {
+            const abortErr = new Error('ABORTED');
+            abortErr.code = 'ABORTED';
+            throw abortErr;
+        }
+
+        const end = Math.min(start + concurrency, total);
+        const batch = cleanUrls.slice(start, end);
+
+        if (typeof onBatchProgress === 'function') {
+            onBatchProgress(start + 1, end, total);
+        }
+
+        const batchController = new AbortController();
+        const onOuterAbort = () => batchController.abort();
+        if (outerSignal) {
+            outerSignal.addEventListener('abort', onOuterAbort, { once: true });
+        }
+
+        try {
+            const winner = await new Promise((resolve, reject) => {
+                let pending = batch.length;
+                let settled = false;
+
+                batch.forEach((url, idxInBatch) => {
+                    loadOneCandidateSource(url, batchController.signal)
+                        .then(result => {
+                            if (settled) {
+                                if (result && result.revokeUrl) {
+                                    URL.revokeObjectURL(result.revokeUrl);
+                                }
+                                return;
+                            }
+                            settled = true;
+                            // 立即停止同批其他线程
+                            batchController.abort();
+                            resolve({
+                                ...result,
+                                sourceUrl: url,
+                                sourceIndex: start + idxInBatch + 1
+                            });
+                        })
+                        .catch(err => {
+                            if (settled) return;
+                            if (err && err.code === 'TIMEOUT') {
+                                hadTimeout = true;
+                            }
+                            pending -= 1;
+                            if (pending <= 0) {
+                                settled = true;
+                                reject(new Error('BATCH_FAILED'));
+                            }
+                        });
+                });
+            });
+
+            return winner;
+        } catch (batchErr) {
+            if (outerSignal && outerSignal.aborted) {
+                const abortErr = new Error('ABORTED');
+                abortErr.code = 'ABORTED';
+                throw abortErr;
+            }
+            // 当前批次全部失败或超时，循环自动推进到下一批（如 3、4 来源）
+        } finally {
+            if (outerSignal) {
+                outerSignal.removeEventListener('abort', onOuterAbort);
+            }
+        }
+    }
+
+    const finalErr = new Error(hadTimeout ? 'ALL_TIMEOUT' : 'ALL_FAILED');
+    finalErr.code = hadTimeout ? 'TIMEOUT' : 'FAILED';
+    throw finalErr;
+}
+
+/**
+ * 将已就绪的图片地址渲染到隐藏的 #bg-img 并刷新画布
+ */
+function applyLoadedBgImage(loadUrl, revokeUrl, seq, statusText) {
+    if (seq !== bgLoadSeq) {
+        if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+        return;
+    }
+
+    els.bgImg.onload = () => {
+        if (seq !== bgLoadSeq) {
+            if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+            return;
+        }
+
+        if (currentBgObjectUrl && currentBgObjectUrl !== revokeUrl) {
+            URL.revokeObjectURL(currentBgObjectUrl);
+        }
+        currentBgObjectUrl = revokeUrl || null;
+
+        const natW = els.bgImg.naturalWidth;
+        const natH = els.bgImg.naturalHeight;
+        if (!natW || !natH) return;
+
+        logicalW = CONFIG.logicalWidth || 1067;
+        logicalH = Math.max(1, Math.round(logicalW * (natH / natW)));
+
+        updateBgStatusTip('loaded', statusText || '');
+        updateCanvasSize();
+        fitStage();
+        render();
+    };
+
+    els.bgImg.onerror = () => {
+        if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+        if (seq !== bgLoadSeq) return;
+        els.bgImg.removeAttribute('src');
+        updateBgStatusTip('error', '背景加载失败，已用默认底色');
+        updateCanvasSize();
+        fitStage();
+        render();
+    };
+
+    els.bgImg.src = loadUrl;
+}
+
+/**
+ * 设置背景图（支持单源字符串、多源数组、多源对象）
+ */
+async function setBackground(sourceInput) {
+    const seq = ++bgLoadSeq;
+    if (activeBgController) {
+        activeBgController.abort();
+        activeBgController = null;
+    }
+
+    const normalized = normalizeBgItem(sourceInput);
+    const urls = normalized.urls;
+
+    if (urls.length === 0) {
+        updateBgStatusTip('idle', '');
+        return;
+    }
+
+    // 本地 DataURL 直接加载
+    if (urls.length === 1 && urls[0].startsWith('data:')) {
+        updateBgStatusTip('loading', '背景读取中…');
+        applyLoadedBgImage(urls[0], null, seq, '本地背景已应用');
+        return;
+    }
+
+    // 若该多源组合已命中过可用来源，优先直接尝试该可用来源，失败再走完整多源队列
+    const cacheKey = getBgCacheKey(urls);
+    const cachedUrl = resolvedBgSourceCache.get(cacheKey);
+    const orderedUrls = cachedUrl
+        ? [cachedUrl, ...urls.filter(u => u !== cachedUrl)]
+        : urls;
+
+    const controller = new AbortController();
+    activeBgController = controller;
+
+    try {
+        const winner = await raceBgSourcesInBatches(
+            orderedUrls,
+            BG_LOAD_CONCURRENCY,
+            controller.signal,
+            (fromIdx, toIdx, total) => {
+                if (seq !== bgLoadSeq) return;
+                if (total === 1) {
+                    updateBgStatusTip('loading', '背景加载中…');
+                } else if (fromIdx === toIdx) {
+                    updateBgStatusTip('loading', `背景加载中（源 ${fromIdx}/${total}）…`);
+                } else {
+                    updateBgStatusTip('loading', `背景加载中（源 ${fromIdx}-${toIdx}/${total}）…`);
+                }
+            }
+        );
+
+        if (seq !== bgLoadSeq) {
+            if (winner.revokeUrl) URL.revokeObjectURL(winner.revokeUrl);
+            return;
+        }
+
+        resolvedBgSourceCache.set(cacheKey, winner.sourceUrl);
+        const origIndex = urls.indexOf(winner.sourceUrl) + 1;
+        const okTip = urls.length > 1 ? `背景已加载（源 ${origIndex}/${urls.length}）` : '';
+        applyLoadedBgImage(winner.loadUrl, winner.revokeUrl, seq, okTip);
+    } catch (err) {
+        if (seq !== bgLoadSeq || (err && err.code === 'ABORTED')) return;
+
+        els.bgImg.onload = null;
+        els.bgImg.onerror = null;
+        els.bgImg.removeAttribute('src');
+        els.overflowTip.style.display = 'none';
+
+        if (err && err.code === 'TIMEOUT') {
+            updateBgStatusTip('timeout', '加载超时，已用默认底色');
+        } else {
+            updateBgStatusTip('error', '加载失败，已用默认底色');
+        }
+        updateCanvasSize();
+        fitStage();
+        render();
+    } finally {
+        if (activeBgController === controller) {
+            activeBgController = null;
+        }
+    }
+}
+
+/**
+ * 缩略图同样按多来源、可配置线程数加载，命中即停
+ */
+async function loadThumbnailImage(imgEl, bgItem) {
+    const urls = bgItem.urls;
+    if (!urls || urls.length === 0) return;
+
+    const cacheKey = getBgCacheKey(urls);
+    const cachedUrl = resolvedBgSourceCache.get(cacheKey);
+    const orderedUrls = cachedUrl
+        ? [cachedUrl, ...urls.filter(u => u !== cachedUrl)]
+        : urls;
+
+    try {
+        const winner = await raceBgSourcesInBatches(orderedUrls, BG_LOAD_CONCURRENCY, null, null);
+        resolvedBgSourceCache.set(cacheKey, winner.sourceUrl);
+        imgEl.onload = () => {
+            if (winner.revokeUrl) URL.revokeObjectURL(winner.revokeUrl);
+        };
+        imgEl.src = winner.loadUrl;
+    } catch (err) {
+        imgEl.title = bgItem.name ? `${bgItem.name}（加载失败）` : '预设背景图加载失败';
+        imgEl.style.opacity = '0.35';
+    }
+}
+
+/* =========================================================
+ * 字号快速选择
+ * ========================================================= */
+function buildPresetButtons() {
+    FONT_SIZE_PRESETS.forEach(v => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn';
+        btn.dataset.size = String(v);
+        btn.textContent = String(v);
+
+        btn.addEventListener('click', () => {
+            els.fontSize.value = v;
+            updatePresetActive(v);
+            scheduleRender();
+        });
+
+        els.presetsBox.appendChild(btn);
+    });
+}
+
+function updatePresetActive(value) {
+    const val = parseFloat(value);
+    els.presetsBox.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseFloat(btn.dataset.size) === val);
+    });
+}
+
+/* =========================================================
+ * 导出
+ * ========================================================= */
+async function exportImage() {
+    if (!logicalW || !logicalH) return;
+
+    if (!els.bgImg.complete || els.bgImg.naturalWidth === 0) {
+        const reason = bgLoadState.message || '背景图片尚未加载完成或加载失败';
+        alert(`提示：${reason}，导出的图片将使用默认底色。`);
+    }
+
+    const originalText = els.exportBtn.textContent;
+    els.exportBtn.disabled = true;
+    els.exportBtn.textContent = '导出中...';
+
+    const p = readParams();
+    await ensureOnlineFontLoaded(p.font, p.text);
+
+    let scale = parseFloat(els.resolution.value) || 2;
+    scale = Math.max(1, Math.min(5, scale));
+
+    const baseArea = logicalW * logicalH;
+    if (baseArea * scale * scale > MAX_CANVAS_AREA) {
+        const limited = Math.sqrt(MAX_CANVAS_AREA / baseArea);
+        scale = Math.max(1, Math.floor(limited * 2) / 2);
+        console.warn(`导出倍率已限制为 ${scale}，避免 Canvas 超出浏览器上限`);
+    }
+
+    const outW = Math.round(logicalW * scale);
+    const outH = Math.round(logicalH * scale);
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = outW;
+    canvas.height = outH;
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    drawScene(ctx, logicalW, logicalH, p);
+
+    const finish = () => {
+        els.exportBtn.disabled = false;
+        els.exportBtn.textContent = originalText;
+    };
+
+    const handleBlob = (blob) => {
+        if (!blob) {
+            alert('导出失败，请重试。');
+            finish();
+            return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `文字海报_${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        finish();
+    };
+
+    if (window.ExportSanitize && typeof window.ExportSanitize.exportSanitizedPngBlob === 'function') {
+        const blob = await window.ExportSanitize.exportSanitizedPngBlob(canvas, {
+            delta: 1,
+            stride: 2
+        });
+        handleBlob(blob);
+    } else {
+        canvas.toBlob(handleBlob, 'image/png');
+    }
+}
+
+/* =========================================================
+ * 事件绑定
+ * ========================================================= */
+function bindEvents() {
+    let isComposing = false;
+
+    const handleTextUpdate = () => {
+        updateConvertBtn();
+        syncParamsFromText(false);
+        scheduleRender();
+        ensureOnlineFontLoaded(els.fontFamily.value, els.textInput.value).then(() => {
+            scheduleRender();
+        });
+    };
+
+    els.textInput.addEventListener('compositionstart', () => {
+        isComposing = true;
+    });
+
+    els.textInput.addEventListener('compositionend', () => {
+        isComposing = false;
+        if (autoFullwidth) applyAutoFullwidth();
+        handleTextUpdate();
+    });
+
+    els.textInput.addEventListener('input', () => {
+        if (!isComposing && autoFullwidth) {
+            applyAutoFullwidth();
+        }
+        if (!isComposing) {
+            handleTextUpdate();
+        } else {
+            syncParamsFromText(false);
+            scheduleRender();
+        }
+    });
+
+    /* ---------- 🌟 字体下拉框切换：本地优先，否则按需带超时加载 ---------- */
+    els.fontFamily.addEventListener('change', async () => {
+        const selectedFont = els.fontFamily.value;
+        markFontOptions();
+        scheduleRender();
+        await ensureOnlineFontLoaded(selectedFont, els.textInput.value);
+        scheduleRender();
+    });
+
+    /* ---------- 其他参数控件 ---------- */
+    const inputs = [
+        els.styleGrid, els.styleItalic, els.styleBold, els.styleStrike,
+        els.textColor, els.lineColor,
+        els.fontSize, els.textRatio, els.colGap, els.lineGap,
+        els.textYOffset, els.blockOffsetY,
+        els.borderWidth, els.dashWidth, els.dashDensity
+    ];
+
+    inputs.forEach(el => {
+        el.addEventListener('input', () => {
+            if (el === els.fontSize) updatePresetActive(el.value);
+            scheduleRender();
+        });
+    });
+
+    /* ---------- 转全角 / 转半角 按钮 ---------- */
+    els.convertBtn.addEventListener('click', () => {
+        if (autoFullwidth) {
+            els.textInput.value = toHalfwidth(els.textInput.value);
+            autoFullwidth = false;
+        } else {
+            els.textInput.value = toFullwidth(els.textInput.value);
+            autoFullwidth = true;
+        }
+        handleTextUpdate();
+    });
+
+    /* ---------- 配置模式切换（田字格 / 自由） ---------- */
+    els.modeSwitch.addEventListener('click', (e) => {
+        const btn = e.target.closest('.mode-btn');
+        if (!btn) return;
+        setMode(btn.dataset.mode);
+    });
+
+    // 上传本地背景
+    els.bgUpload.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onerror = () => {
+            updateBgStatusTip('error', '读取失败，请重新选择');
+        };
+        reader.onload = (ev) => {
+            setBackground(ev.target.result);
+            document.querySelectorAll('.image-thumb')
+                .forEach(el => el.classList.remove('active'));
+        };
+        reader.readAsDataURL(file);
+    });
+
+    els.exportBtn.addEventListener('click', exportImage);
+
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => fitStage()).observe(els.previewArea);
+    } else {
+        window.addEventListener('resize', fitStage);
+    }
+}
+
+/* =========================================================
+ * 启动
+ * ========================================================= */
+async function initApp() {
+    document.body.className = `layout-${CONFIG.panelPosition || 'right'}`;
+
+    // 1. 先检测本地字体并填充下拉框（本地已有的直接标注“本地”，并为选项应用对应字体）
+    const defaultFontValue = normalizeFontItem(CONFIG.defaultFont).value;
+    getNormalizedFonts().forEach(fontItem => {
+        const opt = document.createElement('option');
+        opt.value = fontItem.value;
+        opt.dataset.label = fontItem.label;
+        if (isLocalFontAvailable(fontItem.value)) {
+            fontStatus.set(fontItem.value, 'local');
+            opt.textContent = `${fontItem.label}（本地）`;
+            applyOptionFontStyle(opt, fontItem.value, 'local');
+        } else {
+            opt.textContent = fontItem.label;
+            applyOptionFontStyle(opt, fontItem.value, 'pending');
+        }
+        if (fontItem.value === defaultFontValue) opt.selected = true;
+        els.fontFamily.appendChild(opt);
+    });
+    updateSelectFontStyle();
+    updateFontStatusTip();
+
+    // 2. 字号快捷按钮
+    buildPresetButtons();
+
+    // 3. 模式按钮初始态（默认田字格）
+    Array.from(els.modeSwitch.querySelectorAll('.mode-btn')).forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === currentMode);
+    });
+
+    // 4. 依据当前文字解析配置并应用
+    updateConvertBtn();
+    syncParamsFromText(true);
+
+    // 5. 事件
+    bindEvents();
+
+    // 6. 首屏
+    updateCanvasSize();
+    fitStage();
+    render();
+
+    // 7. 预设背景缩略图（支持多源对象/数组/字符串）
+    let defaultBgItem = normalizeBgItem(CONFIG.bgImageUrl);
+    const folder = (CONFIG.bgImageFolder || [])
+        .map(normalizeBgItem)
+        .filter(item => item.urls.length > 0);
+
+    if (folder.length > 0) {
+        els.bgListBox.style.display = 'block';
+        if (defaultBgItem.urls.length === 0) defaultBgItem = folder[0];
+
+        const defaultCacheKey = getBgCacheKey(defaultBgItem.urls);
+
+        folder.forEach(bgItem => {
+            const img = document.createElement('img');
+            img.className = 'image-thumb';
+            img.alt = bgItem.name || '';
+            if (bgItem.name) img.title = bgItem.name;
+            if (getBgCacheKey(bgItem.urls) === defaultCacheKey) {
+                img.classList.add('active');
+            }
+
+            img.onclick = () => {
+                document.querySelectorAll('.image-thumb')
+                    .forEach(el => el.classList.remove('active'));
+                img.classList.add('active');
+                setBackground(bgItem);
+            };
+
+            els.imageList.appendChild(img);
+            loadThumbnailImage(img, bgItem);
+        });
+    }
+
+    // 8. 默认背景图（多源分批并发、按序加载直到成功）
+    if (defaultBgItem.urls.length > 0) {
+        setBackground(defaultBgItem);
+    }
+
+    // 9. 在线字体（跳过本地已有字体，仅预加载前 3 个缺失的在线字体）
+    loadInitialOnlineFonts().then(() => {
+        markFontOptions();
+        render();
+    });
+}
+
+initApp();
+</script>
+</body>
+</html>
