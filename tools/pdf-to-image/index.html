@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF 页面导出工具</title>
+<link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --danger: #dc2626;
+    --ok: #059669;
+    --warn: #b45309;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+  }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 20px 60px;
+  }
+
+  header h1 { margin: 0 0 6px; font-size: 22px; }
+  header .sub { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .drop-zone {
+    border: 2px dashed #cbd5e1;
+    border-radius: var(--radius);
+    padding: 34px 16px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: #fafbfd;
+  }
+  .drop-zone:hover { border-color: var(--accent); background: #f0f6ff; }
+  .drop-zone.dragover { border-color: var(--accent); background: #e6f0ff; color: var(--accent); }
+  .drop-zone .drop-icon { font-size: 32px; margin-bottom: 8px; }
+  .drop-zone .link { color: var(--accent); text-decoration: underline; }
+  .drop-zone .hint { font-size: 12px; margin-top: 8px; color: #94a3b8; }
+
+  .btn {
+    padding: 8px 15px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); color: #fff; }
+  .btn.small { padding: 6px 10px; font-size: 13px; width: 100%; }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px 20px;
+    align-items: end;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .field > span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .field.disabled { opacity: 0.45; pointer-events: none; }
+  .field input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  /* 分辨率步进器：左侧减号，右侧加号 */
+  .stepper {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .stepper-btn {
+    width: 36px;
+    border: 0;
+    background: #f8fafc;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .stepper-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+  .stepper-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .stepper input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    padding: 8px 8px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+    -moz-appearance: textfield;
+  }
+  .stepper input[type="number"]::-webkit-inner-spin-button,
+  .stepper input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* 滑动式互斥按钮组：统一大框 + 滑动高亮滑钮 */
+  .seg-group {
+    position: relative;
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #f1f5f9;
+    isolation: isolate;
+  }
+  .seg-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: 0;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    transform: translateX(0);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.15s ease;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .seg-btn {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: color 0.18s ease;
+    white-space: nowrap;
+  }
+  .seg-btn:hover:not(:disabled) { color: var(--text); }
+  .seg-btn[aria-pressed="true"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .status { font-size: 13px; color: var(--muted); flex: 1; min-width: 200px; }
+  .status.error { color: var(--danger); }
+  .status.ok { color: var(--ok); }
+  .status.warn { color: var(--warn); }
+
+  .page-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 16px;
+  }
+
+  .page-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .page-preview {
+    background: #eef2f7;
+    border-radius: 6px;
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #94a3b8;
+    font-size: 13px;
+    cursor: zoom-in;
+    transition: box-shadow 0.15s ease;
+  }
+  .page-preview:hover { box-shadow: 0 0 0 2px var(--accent); }
+  .page-preview canvas { max-width: 100%; height: auto; display: block; }
+
+  .page-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    gap: 8px;
+  }
+  .page-meta .page-label { color: var(--text); font-weight: 600; font-size: 13px; }
+
+  /* 全屏预览浮层 */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    background: rgba(15, 23, 42, 0.92);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+  .lightbox-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #f8fafc;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .lightbox-title { font-weight: 600; min-width: 120px; }
+  .lightbox-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .lightbox-btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .lightbox-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+  .lightbox-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .lightbox-btn.primary { background: var(--accent); border-color: var(--accent); }
+  .lightbox-btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+  .lightbox-stage {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 10px 0;
+    position: relative;
+  }
+  .lightbox-canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .lightbox-content {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lightbox-content canvas {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .lightbox-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #e2e8f0;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .lightbox-nav {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 23, 42, 0.65);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .lightbox-nav:hover:not(:disabled) { background: rgba(37, 99, 235, 0.85); }
+  .lightbox-nav:disabled { opacity: 0.25; cursor: not-allowed; }
+  .lightbox-hint { text-align: center; color: #94a3b8; font-size: 12px; flex-shrink: 0; }
+
+  .tip {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+    background: #fffbea;
+    border: 1px solid #fde68a;
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    margin-top: 16px;
+  }
+  .tip b { color: #92400e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PDF 页面导出工具</h1>
+    <p class="sub">缩略图全屏预览 · 快捷键翻页 · 单页 / 批量 / 拼接长图导出</p>
+  </header>
+
+  <section class="panel">
+    <div id="dropZone" class="drop-zone">
+      <div class="drop-icon">📄</div>
+      <div>拖拽 PDF 文件到此处，或 <span class="link">点击选择文件</span></div>
+      <div class="hint">仅支持 .pdf 格式，纯本地渲染导出</div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+  </section>
+
+  <section class="panel" id="controls" hidden>
+    <div class="controls-grid">
+      <div class="field">
+        <span>分辨率倍率</span>
+        <div class="stepper">
+          <button id="scaleDecBtn" class="stepper-btn" type="button" title="减小倍率">−</button>
+          <input id="scaleInput" type="number" value="2" min="0.5" max="10" step="0.5" aria-label="分辨率倍率">
+          <button id="scaleIncBtn" class="stepper-btn" type="button" title="增大倍率">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>输出格式</span>
+        <div id="formatGroup" class="seg-group" role="group" aria-label="输出格式">
+          <button type="button" class="seg-btn" data-value="image/png" aria-pressed="true">PNG（无损）</button>
+          <button type="button" class="seg-btn" data-value="image/jpeg" aria-pressed="false">JPEG（体积小）</button>
+        </div>
+      </div>
+
+      <label class="field" id="qualityField">
+        <span>JPEG 质量 <b id="qualityValue">0.92</b></span>
+        <input id="qualityInput" type="range" min="0.5" max="1" step="0.02" value="0.92">
+      </label>
+
+      <div class="field">
+        <span>批量下载方式</span>
+        <div id="downloadGroup" class="seg-group" role="group" aria-label="批量下载方式">
+          <button type="button" class="seg-btn" data-value="zip" aria-pressed="true">打包为 ZIP</button>
+          <button type="button" class="seg-btn" data-value="single" aria-pressed="false">逐张下载</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>像素扰动幅度（delta）</span>
+        <div id="jitterDeltaGroup" class="seg-group" role="group" aria-label="像素扰动幅度">
+          <button type="button" class="seg-btn" data-value="0" aria-pressed="false">0（关闭）</button>
+          <button type="button" class="seg-btn" data-value="1" aria-pressed="true">±1（推荐）</button>
+          <button type="button" class="seg-btn" data-value="2" aria-pressed="false">±2</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span>扰动采样步长（stride）</span>
+        <div id="jitterStrideGroup" class="seg-group" role="group" aria-label="扰动采样步长">
+          <button type="button" class="seg-btn" data-value="1" aria-pressed="false">1（全像素）</button>
+          <button type="button" class="seg-btn" data-value="2" aria-pressed="true">2（隔列快）</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="exportAllBtn" class="btn" type="button">导出全部页</button>
+      <button id="exportLongBtn" class="btn" type="button">导出拼接长图</button>
+      <span id="status" class="status"></span>
+    </div>
+  </section>
+
+  <main id="pageList" class="page-list"></main>
+
+  <div class="tip">
+    <b>操作与快捷键说明：</b><br>
+    · 点击任意缩略图可进入全屏预览；全屏快捷键：<code>←</code> / <code>→</code> 上/下一页，<code>Home</code> / <code>End</code> 首/尾页，<code>PageUp</code> / <code>PageDown</code> 前/后 5 页，<code>Enter</code> 导出当前页，<code>Esc</code> 关闭。<br>
+    · 导出前会对画布执行轻量 RGB 微扰动以降低 Canvas 指纹特征；选择 PNG 且 <code>delta &gt; 0</code> 时调用 <code>exportSanitizedPngBlob</code>，其余情况先执行 <code>applyLightPixelJitter</code> 再导出。<br>
+    · 拼接长图受浏览器画布限制（单边 ≤ 32767、面积 ≤ 2.68 亿像素），超限时会提示并自动降低分辨率。
+  </div>
+</div>
+
+<!-- 全屏预览浮层 -->
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" hidden>
+  <div class="lightbox-top">
+    <span id="lightboxTitle" class="lightbox-title">第 1 页</span>
+    <div class="lightbox-actions">
+      <button id="lightboxFirstBtn" class="lightbox-btn" type="button" title="首页 (Home)">首页</button>
+      <button id="lightboxPrev5Btn" class="lightbox-btn" type="button" title="前5页 (PageUp)">-5页</button>
+      <button id="lightboxNext5Btn" class="lightbox-btn" type="button" title="后5页 (PageDown)">+5页</button>
+      <button id="lightboxLastBtn" class="lightbox-btn" type="button" title="尾页 (End)">尾页</button>
+      <button id="lightboxExportBtn" class="lightbox-btn primary" type="button">导出此页</button>
+      <button id="lightboxCloseBtn" class="lightbox-btn" type="button">关闭 (Esc)</button>
+    </div>
+  </div>
+  <div class="lightbox-stage">
+    <button id="lightboxPrevBtn" class="lightbox-nav" type="button" title="上一页 (←)">‹</button>
+    <div id="lightboxBody" class="lightbox-canvas-wrap">
+      <div id="lightboxContent" class="lightbox-content"></div>
+      <div id="lightboxBadge" class="lightbox-badge" hidden>渲染中…</div>
+    </div>
+    <button id="lightboxNextBtn" class="lightbox-nav" type="button" title="下一页 (→)">›</button>
+  </div>
+  <div class="lightbox-hint">←/→ 上下页 · Home/End 首尾页 · PgUp/PgDn 前后5页 · Enter 导出此页 · Esc 关闭</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="/assets/js/export-sanitize.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const CDN_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const JSZIP_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+  const PREVIEW_WIDTH = 220;
+  const LIGHTBOX_MAX_SCALE = 2;
+  const MAX_CANVAS_SIDE = 32767;
+  const MAX_CANVAS_AREA = 268435456;
+  const SCALE_MIN = 0.5;
+  const SCALE_MAX = 10;
+  const SCALE_STEP = 0.5;
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `${CDN_BASE}pdf.worker.min.js`;
+  const PDF_PARAMS = {
+    cMapUrl: `${CDN_BASE}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${CDN_BASE}standard_fonts/`
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    dropZone:          $('dropZone'),
+    fileInput:         $('fileInput'),
+    controls:          $('controls'),
+    scaleDecBtn:       $('scaleDecBtn'),
+    scaleIncBtn:       $('scaleIncBtn'),
+    scaleInput:        $('scaleInput'),
+    formatGroup:       $('formatGroup'),
+    qualityField:      $('qualityField'),
+    qualityInput:      $('qualityInput'),
+    qualityValue:      $('qualityValue'),
+    downloadGroup:     $('downloadGroup'),
+    jitterDeltaGroup:  $('jitterDeltaGroup'),
+    jitterStrideGroup: $('jitterStrideGroup'),
+    exportAllBtn:      $('exportAllBtn'),
+    exportLongBtn:     $('exportLongBtn'),
+    status:            $('status'),
+    pageList:          $('pageList'),
+    lightbox:          $('lightbox'),
+    lightboxTitle:     $('lightboxTitle'),
+    lightboxBody:      $('lightboxBody'),
+    lightboxContent:   $('lightboxContent'),
+    lightboxBadge:     $('lightboxBadge'),
+    lightboxFirstBtn:  $('lightboxFirstBtn'),
+    lightboxPrev5Btn:   $('lightboxPrev5Btn'),
+    lightboxPrevBtn:   $('lightboxPrevBtn'),
+    lightboxNextBtn:   $('lightboxNextBtn'),
+    lightboxNext5Btn:   $('lightboxNext5Btn'),
+    lightboxLastBtn:   $('lightboxLastBtn'),
+    lightboxExportBtn: $('lightboxExportBtn'),
+    lightboxCloseBtn:  $('lightboxCloseBtn')
+  };
+
+  let pdfDoc = null;
+  let fileName = 'document';
+  let busy = false;
+  let previewScale = 0.3;
+  let lightboxPageIndex = null;
+  let lightboxToken = 0;
+  let jszipPromise = null;
+  const pageBaseSizes = new Map();
+
+  const setStatus = (msg, type = '') => {
+    els.status.textContent = msg || '';
+    els.status.className = type ? `status ${type}` : 'status';
+  };
+
+  const sanitizeName = (name) =>
+    String(name || 'document')
+      .replace(/\.[^.]+$/, '')
+      .replace(/[\\/:*?"<>|]/g, '_')
+      .trim() || 'document';
+
+  const clampScale = (val) => {
+    const num = parseFloat(val);
+    if (!Number.isFinite(num)) return 2;
+    return Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(num * 100) / 100));
+  };
+
+  const getScale = () => clampScale(els.scaleInput.value);
+
+  const syncStepperButtons = () => {
+    const s = getScale();
+    els.scaleDecBtn.disabled = busy || s <= SCALE_MIN;
+    els.scaleIncBtn.disabled = busy || s >= SCALE_MAX;
+  };
+
+  const setScale = (val, commit = false) => {
+    const next = clampScale(val);
+    els.scaleInput.value = commit ? String(next) : String(val);
+    syncStepperButtons();
+    updateAllCardDims();
+  };
+
+  /* ======================== 滑动式互斥按钮组 ======================== */
+  function ensureSegThumb(groupEl) {
+    let thumb = groupEl.querySelector('.seg-thumb');
+    if (!thumb) {
+      thumb = document.createElement('span');
+      thumb.className = 'seg-thumb';
+      thumb.setAttribute('aria-hidden', 'true');
+      groupEl.prepend(thumb);
+    }
+    return thumb;
+  }
+
+  function syncSegThumb(groupEl, instant = false) {
+    const thumb = ensureSegThumb(groupEl);
+    const active = groupEl.querySelector('.seg-btn[aria-pressed="true"]');
+    if (!active || groupEl.offsetParent === null) {
+      thumb.style.opacity = '0';
+      return;
+    }
+    const prevTransition = thumb.style.transition;
+    if (instant) thumb.style.transition = 'none';
+    thumb.style.opacity = '1';
+    thumb.style.width = `${active.offsetWidth}px`;
+    thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+    if (instant) {
+      thumb.getBoundingClientRect();
+      thumb.style.transition = prevTransition;
+    }
+  }
+
+  function syncAllSegThumbs(instant = false) {
+    [
+      els.formatGroup,
+      els.downloadGroup,
+      els.jitterDeltaGroup,
+      els.jitterStrideGroup
+    ].forEach((g) => syncSegThumb(g, instant));
+  }
+
+  const getSelectedValue = (groupEl, fallback) => {
+    const active = groupEl.querySelector('.seg-btn[aria-pressed="true"]');
+    return active ? active.dataset.value : fallback;
+  };
+
+  const bindExclusiveGroup = (groupEl, onChange) => {
+    ensureSegThumb(groupEl);
+    groupEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.disabled || btn.getAttribute('aria-pressed') === 'true') return;
+      groupEl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      syncSegThumb(groupEl, false);
+      onChange?.(btn.dataset.value);
+    });
+  };
+
+  const getFormat = () => {
+    const type = getSelectedValue(els.formatGroup, 'image/png');
+    return {
+      type,
+      ext: type === 'image/png' ? 'png' : 'jpg',
+      quality: parseFloat(els.qualityInput.value)
+    };
+  };
+
+  const getJitterOptions = () => ({
+    delta: Math.max(0, Math.min(2, Number(getSelectedValue(els.jitterDeltaGroup, '1')))),
+    stride: Math.max(1, Math.floor(Number(getSelectedValue(els.jitterStrideGroup, '2'))))
+  });
+
+  const syncJitterControls = () => {
+    const delta = Number(getSelectedValue(els.jitterDeltaGroup, '1'));
+    els.jitterStrideGroup.closest('.field')?.classList.toggle('disabled', delta === 0);
+  };
+
+  const updateQualityField = () => {
+    const isJpeg = getSelectedValue(els.formatGroup, 'image/png') === 'image/jpeg';
+    els.qualityField.classList.toggle('disabled', !isJpeg);
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const canvasToBlob = (canvas, type, quality, jitterOpts) =>
+    new Promise((resolve, reject) => {
+      const api = window.ExportSanitize;
+      if (api && type === 'image/png' && jitterOpts.delta > 0 && typeof api.exportSanitizedPngBlob === 'function') {
+        api.exportSanitizedPngBlob(canvas, jitterOpts)
+          .then((blob) => (blob ? resolve(blob) : reject(new Error('图片生成失败，画布可能超出浏览器限制'))))
+          .catch(reject);
+        return;
+      }
+
+      if (api && jitterOpts.delta > 0 && typeof api.applyLightPixelJitter === 'function') {
+        try {
+          api.applyLightPixelJitter(canvas, jitterOpts);
+        } catch (err) {
+          console.warn('像素扰动跳过（已降级为直接导出）:', err);
+        }
+      }
+
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('图片生成失败，画布可能超出浏览器限制'))),
+        type,
+        quality
+      );
+    });
+
+  const downloadBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  };
+
+  const disposeCanvas = (canvas) => {
+    if (!canvas) return;
+    canvas.width = 0;
+    canvas.height = 0;
+  };
+
+  const computeShrink = (w, h) => {
+    let s = 1;
+    const maxSide = Math.max(w, h);
+    if (maxSide > MAX_CANVAS_SIDE) s = Math.min(s, MAX_CANVAS_SIDE / maxSide);
+    if (w * h * s * s > MAX_CANVAS_AREA) {
+      s = Math.min(s, Math.sqrt(MAX_CANVAS_AREA / (w * h)));
+    }
+    return s;
+  };
+
+  const setBusy = (v) => {
+    busy = v;
+    els.exportAllBtn.disabled = v;
+    els.exportLongBtn.disabled = v;
+    els.fileInput.disabled = v;
+    els.scaleInput.disabled = v;
+    els.qualityInput.disabled = v;
+    els.lightboxExportBtn.disabled = v;
+    document.querySelectorAll('.seg-btn, .export-one').forEach((b) => { b.disabled = v; });
+    syncStepperButtons();
+  };
+
+  /* ======================== PDF 渲染 ======================== */
+  async function renderPdfPageToCanvas(pageNum, scale) {
+    const page = await pdfDoc.getPage(pageNum);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, background: '#ffffff' }).promise;
+    return canvas;
+  }
+
+  /* ======================== 全屏预览 ======================== */
+  function syncLightboxNavState(pageNum, total) {
+    els.lightboxTitle.textContent = `第 ${pageNum} / ${total} 页`;
+    els.lightboxFirstBtn.disabled = pageNum <= 1;
+    els.lightboxPrevBtn.disabled = pageNum <= 1;
+    els.lightboxPrev5Btn.disabled = pageNum <= 1;
+    els.lightboxNextBtn.disabled = pageNum >= total;
+    els.lightboxNext5Btn.disabled = pageNum >= total;
+    els.lightboxLastBtn.disabled = pageNum >= total;
+  }
+
+  function openLightbox(pageNum) {
+    if (!pdfDoc?.numPages) return;
+    const target = Math.max(1, Math.min(pdfDoc.numPages, pageNum));
+    lightboxPageIndex = target;
+    els.lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    renderLightboxPage(target);
+  }
+
+  function closeLightbox() {
+    lightboxPageIndex = null;
+    lightboxToken += 1;
+    els.lightbox.hidden = true;
+    els.lightboxBadge.hidden = true;
+    els.lightboxContent.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  function stepLightbox(delta) {
+    if (lightboxPageIndex === null || !pdfDoc?.numPages) return;
+    const target = Math.max(1, Math.min(pdfDoc.numPages, lightboxPageIndex + delta));
+    if (target !== lightboxPageIndex) openLightbox(target);
+  }
+
+  async function renderLightboxPage(pageNum) {
+    const total = pdfDoc?.numPages || 0;
+    const token = ++lightboxToken;
+    syncLightboxNavState(pageNum, total);
+
+    els.lightboxBadge.textContent = `正在渲染第 ${pageNum} 页…`;
+    els.lightboxBadge.hidden = false;
+
+    try {
+      const canvas = await renderPdfPageToCanvas(pageNum, LIGHTBOX_MAX_SCALE);
+      if (token !== lightboxToken) {
+        disposeCanvas(canvas);
+        return;
+      }
+      els.lightboxContent.replaceChildren(canvas);
+      els.lightboxBadge.hidden = true;
+    } catch (err) {
+      if (token !== lightboxToken) return;
+      console.error(err);
+      els.lightboxBadge.hidden = true;
+      els.lightboxContent.innerHTML = `<div style="padding:24px;color:#fca5a5;">预览加载失败：${err.message}</div>`;
+    }
+  }
+
+  /* ======================== 加载与缩略图 ======================== */
+  async function resetAll() {
+    closeLightbox();
+    if (pdfDoc) {
+      try { await pdfDoc.destroy(); } catch (_) {}
+      pdfDoc = null;
+    }
+    pageBaseSizes.clear();
+    els.pageList.innerHTML = '';
+    els.controls.hidden = true;
+  }
+
+  const previewObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      previewObserver.unobserve(entry.target);
+      renderCardPreview(entry.target);
+    });
+  }, { rootMargin: '300px 0px' });
+
+  function updateCardDims(card) {
+    const base = pageBaseSizes.get(Number(card.dataset.page));
+    if (!base) return;
+    const s = getScale();
+    card.querySelector('.page-dims').textContent =
+      `${Math.round(base.width * s)} × ${Math.round(base.height * s)}`;
+  }
+
+  function updateAllCardDims() {
+    els.pageList.querySelectorAll('.page-card').forEach(updateCardDims);
+  }
+
+  async function renderCardPreview(card) {
+    if (!pdfDoc || card.dataset.done === '1') return;
+    card.dataset.done = '1';
+    const pageNum = Number(card.dataset.page);
+
+    try {
+      const page = await pdfDoc.getPage(pageNum);
+      if (!pdfDoc) return;
+      const baseVp = page.getViewport({ scale: 1 });
+      pageBaseSizes.set(pageNum, { width: baseVp.width, height: baseVp.height });
+
+      const canvas = await renderPdfPageToCanvas(pageNum, previewScale);
+      const holder = card.querySelector('.page-preview');
+      holder.replaceChildren(canvas);
+      updateCardDims(card);
+    } catch (err) {
+      console.error('预览渲染失败', pageNum, err);
+      card.dataset.done = '';
+    }
+  }
+
+  async function buildPageList() {
+    els.pageList.innerHTML = '';
+    pageBaseSizes.clear();
+
+    try {
+      const p1 = await pdfDoc.getPage(1);
+      const vp1 = p1.getViewport({ scale: 1 });
+      previewScale = PREVIEW_WIDTH / vp1.width;
+    } catch (_) {
+      previewScale = 0.3;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const card = document.createElement('div');
+      card.className = 'page-card';
+      card.dataset.page = String(i);
+      card.innerHTML =
+        `<div class="page-preview" title="点击全屏预览"><div>第 ${i} 页</div></div>` +
+        `<div class="page-meta"><span class="page-label">第 ${i} 页</span><span class="page-dims"></span></div>` +
+        `<button type="button" class="btn small export-one">导出此页</button>`;
+
+      card.querySelector('.page-preview').addEventListener('click', () => openLightbox(i));
+      card.querySelector('.export-one').addEventListener('click', () => exportOnePage(i));
+      frag.appendChild(card);
+    }
+
+    els.pageList.appendChild(frag);
+    els.pageList.querySelectorAll('.page-card').forEach((c) => previewObserver.observe(c));
+  }
+
+  async function loadPdf(file) {
+    if (!file || busy) return;
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      setStatus('仅支持 PDF 文件（.pdf）', 'error');
+      return;
+    }
+
+    await resetAll();
+    setBusy(true);
+    setStatus('正在解析 PDF …');
+
+    try {
+      const data = await file.arrayBuffer();
+      pdfDoc = await pdfjsLib.getDocument({ data, ...PDF_PARAMS }).promise;
+      fileName = sanitizeName(file.name);
+      setScale(getScale(), true);
+
+      await buildPageList();
+      els.controls.hidden = false;
+      updateQualityField();
+      syncJitterControls();
+      requestAnimationFrame(() => syncAllSegThumbs(true));
+      setStatus(`PDF 已加载：共 ${pdfDoc.numPages} 页（点击缩略图可全屏预览）`, 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus(`PDF 解析失败：${err.message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ======================== 导出逻辑 ======================== */
+  function ensureJSZip() {
+    if (window.JSZip) return Promise.resolve();
+    if (jszipPromise) return jszipPromise;
+    jszipPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = JSZIP_CDN;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('JSZip 加载失败，请改用「逐张下载」'));
+      document.head.appendChild(s);
+    });
+    return jszipPromise;
+  }
+
+  async function exportOnePage(pageNum) {
+    if (busy || !pdfDoc) return;
+    setBusy(true);
+    setStatus(`正在导出第 ${pageNum} 页 …`);
+
+    try {
+      const scale = getScale();
+      const fmt = getFormat();
+      const jitter = getJitterOptions();
+      const canvas = await renderPdfPageToCanvas(pageNum, scale);
+      const blob = await canvasToBlob(canvas, fmt.type, fmt.quality, jitter);
+      const pad = String(pdfDoc.numPages).length;
+      downloadBlob(blob, `${fileName}_p${String(pageNum).padStart(pad, '0')}.${fmt.ext}`);
+      setStatus(`第 ${pageNum} 页已导出（${canvas.width} × ${canvas.height}）`, 'ok');
+      disposeCanvas(canvas);
+    } catch (err) {
+      console.error(err);
+      setStatus(`导出失败：${err.message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportAllPages() {
+    if (busy || !pdfDoc) return;
+    setBusy(true);
+
+    const scale = getScale();
+    const fmt = getFormat();
+    const jitter = getJitterOptions();
+    const total = pdfDoc.numPages;
+    const pad = String(total).length;
+    const mode = getSelectedValue(els.downloadGroup, 'zip');
+
+    try {
+      const zip = mode === 'zip' ? (await ensureJSZip(), new JSZip()) : null;
+
+      for (let i = 1; i <= total; i++) {
+        setStatus(`正在渲染 ${i}/${total} …`);
+        const canvas = await renderPdfPageToCanvas(i, scale);
+        const blob = await canvasToBlob(canvas, fmt.type, fmt.quality, jitter);
+        const name = `${fileName}_p${String(i).padStart(pad, '0')}.${fmt.ext}`;
+        disposeCanvas(canvas);
+
+        if (zip) {
+          zip.file(name, blob);
+          await sleep(0);
+        } else {
+          downloadBlob(blob, name);
+          await sleep(350);
+        }
+      }
+
+      if (zip) {
+        setStatus('正在打包 ZIP …');
+        const zipBlob = await zip.generateAsync(
+          { type: 'blob', compression: 'STORE' },
+          (meta) => setStatus(`正在打包 ZIP … ${meta.percent.toFixed(0)}%`)
+        );
+        downloadBlob(zipBlob, `${fileName}_images.zip`);
+        setStatus(`全部 ${total} 页已打包完成`, 'ok');
+      } else {
+        setStatus(`全部 ${total} 页已导出`, 'ok');
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus(`导出失败：${err.message}`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function computeLongLayout(scale) {
+    const metas = [];
+    let width = 0;
+    let height = 0;
+
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const page = await pdfDoc.getPage(i);
+      const vp = page.getViewport({ scale });
+      const w = Math.max(1, Math.floor(vp.width));
+      const h = Math.max(1, Math.floor(vp.height));
+      metas.push({ page, w, h });
+      width = Math.max(width, w);
+      height += h;
+      if (i % 10 === 0) setStatus(`正在计算尺寸 ${i}/${pdfDoc.numPages} …`);
+    }
+
+    return { metas, width, height };
+  }
+
+  async function exportLongImage() {
+    if (busy || !pdfDoc) return;
+    setBusy(true);
+
+    try {
+      let scale = getScale();
+      let layout = await computeLongLayout(scale);
+      const shrink = computeShrink(layout.width, layout.height);
+
+      if (shrink < 1) {
+        const nw = Math.round(layout.width * shrink);
+        const nh = Math.round(layout.height * shrink);
+        const ok = window.confirm(
+          `拼接长图尺寸为 ${layout.width} × ${layout.height} 像素，超出浏览器画布上限。\n\n` +
+          `将自动降低分辨率到约 ${(shrink * 100).toFixed(0)}%（${nw} × ${nh}）。\n` +
+          `若仍不理想，请降低「分辨率倍率」后重试。\n\n是否继续？`
+        );
+        if (!ok) {
+          setStatus('已取消');
+          return;
+        }
+        scale *= shrink;
+        layout = await computeLongLayout(scale);
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = layout.width;
+      canvas.height = layout.height;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      let y = 0;
+      for (let i = 0; i < layout.metas.length; i++) {
+        const { page, w, h } = layout.metas[i];
+        setStatus(`正在拼接 ${i + 1}/${layout.metas.length} …`);
+        const vp = page.getViewport({ scale });
+        const pc = document.createElement('canvas');
+        pc.width = w;
+        pc.height = h;
+        const pctx = pc.getContext('2d', { alpha: false });
+        pctx.fillStyle = '#ffffff';
+        pctx.fillRect(0, 0, w, h);
+        await page.render({ canvasContext: pctx, viewport: vp, background: '#ffffff' }).promise;
+        ctx.drawImage(pc, Math.floor((layout.width - w) / 2), y);
+        y += h;
+        disposeCanvas(pc);
+        await sleep(0);
+      }
+
+      const fmt = getFormat();
+      const jitter = getJitterOptions();
+      setStatus('正在生成图片文件 …');
+      const blob = await canvasToBlob(canvas, fmt.type, fmt.quality, jitter);
+      downloadBlob(blob, `${fileName}_long.${fmt.ext}`);
+      setStatus(`长图导出完成（${canvas.width} × ${canvas.height}）`, 'ok');
+      disposeCanvas(canvas);
+    } catch (err) {
+      console.error(err);
+      setStatus(`拼接失败：${err.message}（可尝试降低分辨率倍率）`, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /* ======================== 事件绑定 ======================== */
+  els.dropZone.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
+  els.fileInput.addEventListener('change', () => {
+    const f = els.fileInput.files?.[0];
+    if (f) loadPdf(f);
+    els.fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    els.dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      els.dropZone.classList.add('dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach((ev) => {
+    els.dropZone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ev === 'dragleave' && e.relatedTarget && els.dropZone.contains(e.relatedTarget)) return;
+      els.dropZone.classList.remove('dragover');
+    });
+  });
+
+  els.dropZone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    if (f) loadPdf(f);
+  });
+
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
+  els.scaleDecBtn.addEventListener('click', () => setScale(getScale() - SCALE_STEP, true));
+  els.scaleIncBtn.addEventListener('click', () => setScale(getScale() + SCALE_STEP, true));
+  els.scaleInput.addEventListener('input', () => setScale(els.scaleInput.value, false));
+  els.scaleInput.addEventListener('change', () => setScale(els.scaleInput.value, true));
+
+  bindExclusiveGroup(els.formatGroup, updateQualityField);
+  bindExclusiveGroup(els.downloadGroup);
+  bindExclusiveGroup(els.jitterDeltaGroup, syncJitterControls);
+  bindExclusiveGroup(els.jitterStrideGroup);
+
+  window.addEventListener('resize', () => syncAllSegThumbs(true));
+
+  els.qualityInput.addEventListener('input', () => {
+    els.qualityValue.textContent = parseFloat(els.qualityInput.value).toFixed(2);
+  });
+
+  els.exportAllBtn.addEventListener('click', exportAllPages);
+  els.exportLongBtn.addEventListener('click', exportLongImage);
+
+  els.lightboxCloseBtn.addEventListener('click', closeLightbox);
+  els.lightbox.addEventListener('click', (e) => {
+    if ([els.lightbox, els.lightboxBody, els.lightboxContent].includes(e.target)) closeLightbox();
+  });
+  els.lightboxFirstBtn.addEventListener('click', () => openLightbox(1));
+  els.lightboxPrev5Btn.addEventListener('click', () => stepLightbox(-5));
+  els.lightboxPrevBtn.addEventListener('click', () => stepLightbox(-1));
+  els.lightboxNextBtn.addEventListener('click', () => stepLightbox(1));
+  els.lightboxNext5Btn.addEventListener('click', () => stepLightbox(5));
+  els.lightboxLastBtn.addEventListener('click', () => openLightbox(pdfDoc?.numPages || 1));
+  els.lightboxExportBtn.addEventListener('click', () => {
+    if (lightboxPageIndex !== null) exportOnePage(lightboxPageIndex);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (els.lightbox.hidden) return;
+    const keyMap = {
+      Escape: () => closeLightbox(),
+      Enter: () => { if (lightboxPageIndex !== null && !busy) exportOnePage(lightboxPageIndex); },
+      ArrowLeft: () => stepLightbox(-1),
+      ArrowRight: () => stepLightbox(1),
+      Home: () => openLightbox(1),
+      End: () => openLightbox(pdfDoc?.numPages || 1),
+      PageUp: () => stepLightbox(-5),
+      PageDown: () => stepLightbox(5)
+    };
+    const handler = keyMap[e.key];
+    if (handler) {
+      e.preventDefault();
+      handler();
+    }
+  });
+
+  updateQualityField();
+  syncJitterControls();
+  syncStepperButtons();
+  syncAllSegThumbs(true);
+})();
+</script>
+</body>
+</html>
