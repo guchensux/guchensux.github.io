@@ -1,6 +1,7 @@
 # GuChenSuX
 
 
+```text
 github.io/
 ├── index.html                 # 站点首页
 ├── 404.html                   # 可选：自定义 404
@@ -41,3 +42,4 @@ github.io/
     └── 2048/
         ├── index.html
         └── game.js
+```
