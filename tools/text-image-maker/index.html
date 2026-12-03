@@ -1107,20 +1107,18 @@ function updateFontStatusTip() {
 async function loadFontCSS(main, fallback) {
     const tryLoad = async (url) => {
         const res = await fetchWithTimeout(url, { method: 'GET', mode: 'cors' }, NETWORK_TIMEOUT_MS);
-        if (!res.ok) {
-            const err = new Error('HTTP ' + res.status);
-            err.code = 'HTTP_ERROR';
-            throw err;
-        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
 
         const cssText = await res.text();
-        const baseUrl = url.replace(/[^/]*\.css(?:\?.*)?$/i, '');
+        // 使用原生 URL 解析基准路径，自动处理相对/绝对路径
+        const baseUrl = new URL(url, window.location.href).href.replace(/\/[^/]*$/, '/');
 
         const rewritten = cssText.replace(
             /url\(\s*(['"]?)([^'")]+)\1\s*\)/g,
             (match, quote, u) => {
-                if (/^(https?:)?\/\//i.test(u) || u.startsWith('data:')) return match;
-                return `url("${baseUrl}${u.replace(/^\.\//, '')}")`;
+                if (/^(https?:)?\/\//i.test(u) || u.startsWith('data:')) return match; // 已是绝对路径或 data URI
+                const absoluteUrl = new URL(u, baseUrl).href; // 安全拼接
+                return `url("${absoluteUrl}")`;
             }
         );
 
