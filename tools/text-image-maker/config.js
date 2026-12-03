@@ -70,8 +70,8 @@ window.APP_CONFIG = {
     onlineFonts: [
         {
             name: "FZZhengHeiS-DB-GB",
-            mainCss: "/assets/fonts/fzzhengheis-db-gb/stylesheet.css",
-            fallbackCss: ""
+            mainCss: "/assets/fonts/fzzhengheis-db-gb-split/font.css",
+            fallbackCss: "/assets/fonts/fzzhengheis-db-gb/stylesheet.css"
         },
         {
             name: "FZZhengHei-DB-GBK",
