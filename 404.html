@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>404 · 页面未找到</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #7ee787;
+      --accent-2: #58a6ff;
+      --mx: 50%;
+      --my: 40%;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --panel: rgba(255, 255, 255, 0.75);
+        --border: rgba(31, 35, 40, 0.12);
+        --text: #1f2328;
+        --muted: #656d76;
+        --accent: #1a7f37;
+        --accent-2: #0969da;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang SC",
+        "Noto Sans SC", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    /* 微光与点阵背景 */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(600px circle at var(--mx) var(--my),
+          color-mix(in srgb, var(--accent-2) 14%, transparent),
+          transparent 65%),
+        radial-gradient(420px circle at calc(100% - var(--mx)) calc(100% - var(--my)),
+          color-mix(in srgb, var(--accent) 11%, transparent),
+          transparent 65%),
+        radial-gradient(color-mix(in srgb, var(--text) 12%, transparent) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+      pointer-events: none;
+      transition: background 0.12s ease-out;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      min-height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      padding: 36px 32px;
+      border-radius: 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      margin-bottom: 18px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .code {
+      font-size: clamp(68px, 16vw, 108px);
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: linear-gradient(135deg, var(--text) 35%, var(--accent-2) 75%, var(--accent));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      user-select: none;
+      cursor: pointer;
+      display: inline-block;
+    }
+
+    .code.glitch {
+      animation: glitch 0.36s steps(2, end);
+    }
+
+    @keyframes glitch {
+      0% { transform: translate(0, 0) skewX(0deg); }
+      25% { transform: translate(-3px, 1px) skewX(-4deg); }
+      50% { transform: translate(3px, -1px) skewX(4deg); }
+      75% { transform: translate(-2px, -1px) skewX(-2deg); }
+      100% { transform: translate(0, 0) skewX(0deg); }
+    }
+
+    h1 {
+      margin-top: 14px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    p {
+      margin-top: 8px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    .path-box {
+      margin-top: 18px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--text) 4%, transparent);
+      border: 1px dashed var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    .path-box span {
+      color: var(--text);
+    }
+
+    .actions {
+      margin-top: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      border-color: color-mix(in srgb, var(--text) 28%, transparent);
+    }
+
+    .hint {
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    kbd {
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .backdrop, .dot, .code, .btn {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="stage">
+    <section class="card" aria-labelledby="title">
+      <div class="status">
+        <span class="dot"></span>
+        <span>GITHUB PAGES · HTTP 404</span>
+      </div>
+
+      <div class="code" id="code" title="点一下试试">404</div>
+      <h1 id="title">这条路径还没有落脚点</h1>
+      <p>链接可能已失效、文件被移动，或者只是你刚刚随手敲出的新地址。</p>
+
+      <div class="path-box">
+        请求的路由：<span id="req-path">/unknown</span>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-primary" href="/">回到首页</a>
+        <button class="btn btn-ghost" type="button" id="back-btn">返回上一页</button>
+      </div>
+
+      <div class="hint">
+        按 <kbd>Esc</kbd> 或 <kbd>Backspace</kbd> 可快速返回上一页
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const pathEl = document.getElementById("req-path");
+      if (pathEl) {
+        pathEl.textContent = location.pathname + location.search || "/";
+      }
+
+      const backBtn = document.getElementById("back-btn");
+      backBtn?.addEventListener("click", () => {
+        if (history.length > 1) {
+          history.back();
+        } else {
+          location.href = "/";
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (e.key === "Escape" || e.key === "Backspace") {
+          e.preventDefault();
+          backBtn?.click();
+        }
+      });
+
+      const codeEl = document.getElementById("code");
+      codeEl?.addEventListener("click", () => {
+        codeEl.classList.remove("glitch");
+        void codeEl.offsetWidth;
+        codeEl.classList.add("glitch");
+      });
+
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        window.addEventListener("pointermove", (e) => {
+          const x = ((e.clientX / window.innerWidth) * 100).toFixed(1) + "%";
+          const y = ((e.clientY / window.innerHeight) * 100).toFixed(1) + "%";
+          document.documentElement.style.setProperty("--mx", x);
+          document.documentElement.style.setProperty("--my", y);
+        }, { passive: true });
+      }
+    })();
+  </script>
+</body>
+</html>
