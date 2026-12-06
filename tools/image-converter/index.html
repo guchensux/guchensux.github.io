@@ -6,6 +6,10 @@
 <meta name="ai-disclosure" content="ai-assisted" ai-provider="Anthropic">
 <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
 <title>本地图片格式转换器</title>
+  <meta name="application-name" content="图片格式转换">
+  <meta name="description" content="浏览器本地图片格式转换">
+  <meta name="project:icon" type="image/svg+xml" href="./favicon.svg">
+  <meta name="project:type" content="tool">
 <!--
   第三方开源库（均按需从 jsDelivr 加载，版本固定；文件内容只在本机处理，不会上传）
   - heic-to 1.6.7        HEIC 解码（基于 libheif，LGPL-3.0）  https://github.com/hoppergee/heic-to
@@ -142,17 +146,7 @@ html:has(#lb[open]){scrollbar-gutter:auto;overflow:hidden}  /* 全屏时不再�
 <body>
 <header class="top">
   <div class="top-in">
-    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f66ea"/><stop offset="1" stop-color="#8a3fe6"/></linearGradient></defs>
-      <rect width="48" height="48" rx="13" fill="url(#lg)"/>
-      <g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="8" y="8" width="19" height="16" rx="3.5"/>
-        <path d="M32 11h2a4 4 0 0 1 4 4v4m-3-3 3 3 3-3M16 37h-2a4 4 0 0 1-4-4v-4m-3 3 3-3 3 3"/>
-      </g>
-      <rect x="21" y="24" width="20" height="17" rx="4" fill="#fff"/>
-      <circle cx="27" cy="29.5" r="2" fill="#6a52e8"/>
-      <path d="M23.5 38l6-6 3.5 3.5 2.5-2.5 3.5 5z" fill="#6a52e8"/>
-    </svg>
+    <img src="./favicon.svg">
     <div class="brand">
       <div class="title"><h1>图片格式转换器</h1><span class="badge">纯前端本地处理</span></div>
       <p title="HEIC / AI / PDF / AVIF 编码等功能首次使用时需联网加载开源库，文件本身不会上传">多格式互转 · 真实格式识别 · 批量处理 · 文件不上传</p>
