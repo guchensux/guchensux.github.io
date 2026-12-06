@@ -3,11 +3,17 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  workflow_dispatch: # 允许你在 Actions 页面手动点击运行
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+# 防止多个部署任务并发执行，导致后台上锁失败
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -26,13 +32,18 @@ jobs:
         run: rm -rf scripts
 
       - name: Setup Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@v5
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+          # 使用 run_attempt 确保重跑时构件名字不同，避免 "Multiple artifacts named github-pages" 错误
+          name: github-pages-${{ github.run_attempt }}
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
+        with:
+          # 必须与上面上传的构件名称保持一致
+          artifact_name: github-pages-${{ github.run_attempt }}
