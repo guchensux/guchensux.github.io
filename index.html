@@ -1,101 +1,1084 @@
 <!DOCTYPE html>
-        
-        /* 小屏幕手机优化 */
-        @media (max-width: 480px) {
-            body {
-                padding: 10px;
-            }
-            
-            h1 {
-                font-size: 1.6rem;
-            }
-            
-            .description {
-                font-size: 1rem;
-            }
-            
-            .link-item {
-                padding: 18px;
-            }
-        }
-        
-        /* 打印样式 */
-        @media print {
-            .link-item {
-                box-shadow: none;
-                border: 1px solid #ddd;
-            }
-            
-            .link-item:hover {
-                transform: none;
-                box-shadow: none;
-            }
-        }
-    </style>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workspace · 小工具与小游戏实验室</title>
+  <style>
+    :root {
+      /* 浅色模式配色 */
+      --bg-body: #f6f8fa;
+      --bg-sidebar: rgba(255, 255, 255, 0.82);
+      --bg-card: #ffffff;
+      --bg-card-hover: #ffffff;
+      --bg-subtle: #eff2f5;
+      --bg-badge: #eef2ff;
+      --text-primary: #1f2328;
+      --text-secondary: #59636e;
+      --text-muted: #8c959f;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.08);
+      --border-color: rgba(31, 35, 40, 0.08);
+      --shadow-sm: 0 1px 3px rgba(31, 35, 40, 0.04);
+      --shadow-md: 0 8px 24px -4px rgba(31, 35, 40, 0.08);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --sidebar-width: 260px;
+      --header-height: 64px;
+    }
+
+    [data-theme="dark"] {
+      /* 深色模式配色 */
+      --bg-body: #0d1117;
+      --bg-sidebar: rgba(22, 27, 34, 0.85);
+      --bg-card: #161b22;
+      --bg-card-hover: #1c2128;
+      --bg-subtle: #21262d;
+      --bg-badge: rgba(99, 102, 241, 0.15);
+      --text-primary: #f0f6fc;
+      --text-secondary: #9198a1;
+      --text-muted: #656d76;
+      --accent: #818cf8;
+      --accent-hover: #a5b4fc;
+      --accent-soft: rgba(129, 140, 248, 0.12);
+      --border-color: rgba(240, 246, 252, 0.1);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-primary);
+      line-height: 1.5;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* 背景微弱光晕装饰 */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -120px;
+      right: -120px;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 左侧边栏 */
+    .sidebar {
+      width: var(--sidebar-width);
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-right: 1px solid var(--border-color);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+      transition: transform 0.3s ease, background-color 0.25s ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 10px 24px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #ec4899);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-info h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-info p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 0 12px 8px;
+    }
+
+    .nav-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .nav-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-icon {
+      width: 18px;
+      height: 18px;
+      opacity: 0.85;
+    }
+
+    .nav-count {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .nav-item.active .nav-count {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .sidebar-footer {
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-muted);
+      padding-left: 10px;
+    }
+
+    /* 主内容区 */
+    .main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      height: var(--header-height);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      z-index: 15;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      place-items: center;
+    }
+
+    /* 搜索框 */
+    .search-box {
+      position: relative;
+      max-width: 380px;
+      width: 100%;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 14px 0 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    /* 右上角主题切换按钮 */
+    .theme-toggle {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .theme-toggle svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* 内容容器 */
+    .content {
+      padding: 32px;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 顶级分类区块 */
+    .category-section {
+      margin-bottom: 44px;
+    }
+
+    .category-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .category-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .category-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .category-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 99px;
+      background: var(--bg-badge);
+      color: var(--accent);
+    }
+
+    .view-all-link {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      transition: all 0.18s;
+    }
+
+    .view-all-link:hover {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* 次级目录分组 */
+    .subgroup {
+      margin-bottom: 28px;
+    }
+
+    .subgroup:last-child {
+      margin-bottom: 0;
+    }
+
+    .subgroup-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .subgroup-header::before {
+      content: "";
+      width: 4px;
+      height: 14px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    /* 卡片网格 */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 18px;
+    }
+
+    /* 单个项目卡片 */
+    .card {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      text-decoration: none;
+      color: inherit;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
+                  border-color 0.2s ease,
+                  background-color 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      background: var(--bg-card-hover);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .card-icon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .card-icon-placeholder {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+    }
+
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-arrow {
+      width: 14px;
+      height: 14px;
+      color: var(--text-muted);
+      opacity: 0;
+      transform: translate(-4px, 4px);
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .card:hover .card-arrow {
+      opacity: 1;
+      transform: translate(0, 0);
+      color: var(--accent);
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.45;
+    }
+
+    /* 骨架屏加载占位 */
+    .skeleton-card {
+      height: 86px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 18px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .skeleton-box {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    .skeleton-lines {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skeleton-line {
+      height: 12px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    .skeleton-line.short { width: 45%; }
+    .skeleton-line.long { width: 85%; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    /* 空状态 & 兜底错误状态 */
+    .state-box {
+      text-align: center;
+      padding: 64px 24px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border-color);
+      border-radius: var(--radius-lg);
+      color: var(--text-secondary);
+    }
+
+    .state-box h3 {
+      font-size: 17px;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+    }
+
+    .state-box p {
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    .fallback-links {
+      display: inline-flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .fallback-btn {
+      padding: 8px 18px;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+
+    .fallback-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    /* 移动端遮罩与响应式 */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 18;
+    }
+
+    @media (max-width: 860px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-backdrop.show {
+        display: block;
+      }
+
+      .mobile-menu-btn {
+        display: grid;
+      }
+
+      .topbar {
+        padding: 0 16px;
+      }
+
+      .content {
+        padding: 20px 16px;
+      }
+    }
+  </style>
 </head>
-
 <body>
-    <div class="container">
-        <header>
-            <h1>@顾尘苏 在线工具索引</h1>
-            <p class="description">常用工具和资源的快捷链接，点击即可访问</p>
-        </header>
-        
-        <main>
-            <div id="links-container" class="links-grid">
-                <!-- 链接将通过JavaScript动态生成 -->
-            </div>
-        </main>
-        
-        <footer>
-            <p>© <span id="current-year"></span> 工具集合页 | @顾尘苏 | 共 <span id="links-count">0</span> 个链接</p>
-        </footer>
-    </div>
+  <!-- 移动端侧边栏遮罩 -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <script>
-        // 从配置中读取链接数据
-        const linksData = LINKS_CONFIG;
-        
-        // 获取容器元素
-        const linksContainer = document.getElementById('links-container');
-        const linksCountElement = document.getElementById('links-count');
-        const currentYearElement = document.getElementById('current-year');
-        
-        // 设置当前年份
-        currentYearElement.textContent = new Date().getFullYear();
-        
-        // 生成链接卡片
-        function generateLinkCards() {
-            let html = '';
-            
-            linksData.links.forEach(link => {
-                html += `
-                    <a href="${link.url}" target="_blank" class="link-item">
-                        <div class="link-title">${link.title}</div>
-                        <div class="link-description">${link.description}</div>
-                        <div class="link-url">${link.url}</div>
-                    </a>
-                `;
-            });
-            
-            linksContainer.innerHTML = html;
-            linksCountElement.textContent = linksData.links.length;
+  <!-- 左侧边栏：顶层目录导航 -->
+  <aside class="sidebar" id="sidebar">
+    <a href="./" class="brand">
+      <div class="brand-logo">⚡</div>
+      <div class="brand-info">
+        <h1>Studio</h1>
+        <p>主页</p>
+      </div>
+    </a>
+
+    <div class="nav-label">目录导航</div>
+    <ul class="nav-list" id="navList">
+      <li>
+        <button class="nav-item active" data-category="all">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+            全部项目
+          </span>
+          <span class="nav-count" id="count-all">-</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" data-category="tools">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+            </svg>
+            小工具
+          </span>
+          <span class="nav-count" id="count-tools">-</span>
+        </button>
+      </li>
+      <li>
+        <button class="nav-item" data-category="games">
+          <span class="nav-item-left">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="6" y1="12" x2="10" y2="12"></line>
+              <line x1="8" y1="10" x2="8" y2="14"></line>
+              <line x1="15" y1="13" x2="15.01" y2="13"></line>
+              <line x1="18" y1="11" x2="18.01" y2="11"></line>
+              <rect x="2" y="6" width="20" height="12" rx="4"></rect>
+            </svg>
+            小游戏
+          </span>
+          <span class="nav-count" id="count-games">-</span>
+        </button>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer" id="updatedAt">正在同步索引...</div>
+  </aside>
+
+  <!-- 右侧主内容区 -->
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="打开导航">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="搜索工具、游戏名称或描述..."
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <!-- 右上角黑暗模式开关 -->
+      <button class="theme-toggle" id="themeToggle" title="切换深色/浅色模式" aria-label="切换主题">
+        <!-- 太阳图标（深色模式下显示） -->
+        <svg id="iconSun" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <!-- 月亮图标（浅色模式下显示） -->
+        <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <main class="content" id="mainContent">
+      <!-- 渐进增强：初始渲染骨架占位 -->
+      <div class="cards-grid" id="skeletonGrid">
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-box"></div><div class="skeleton-lines"><div class="skeleton-line short"></div><div class="skeleton-line long"></div></div></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      /* ================= 1. 黑暗模式初始化与切换 ================= */
+      const rootEl = document.documentElement;
+      const themeToggle = document.getElementById('themeToggle');
+      const iconSun = document.getElementById('iconSun');
+      const iconMoon = document.getElementById('iconMoon');
+
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          rootEl.setAttribute('data-theme', 'dark');
+          iconSun.style.display = 'block';
+          iconMoon.style.display = 'none';
+        } else {
+          rootEl.removeAttribute('data-theme');
+          iconSun.style.display = 'none';
+          iconMoon.style.display = 'block';
         }
-        
-        // 页面加载时生成链接
-        document.addEventListener('DOMContentLoaded', generateLinkCards);
-        
-        // 添加键盘快捷键支持
-        document.addEventListener('keydown', (e) => {
-            // Alt+1 到 Alt+9 快速访问前9个链接
-            if (e.altKey && e.key >= '1' && e.key <= '9') {
-                const index = parseInt(e.key) - 1;
-                if (index < linksData.links.length) {
-                    window.open(linksData.links[index].url, '_blank');
-                }
-            }
-        });
-    </script>
+      }
 
+      const savedTheme = localStorage.getItem('site-theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+
+      themeToggle.addEventListener('click', () => {
+        const isDark = rootEl.getAttribute('data-theme') === 'dark';
+        const nextTheme = isDark ? 'light' : 'dark';
+        applyTheme(nextTheme);
+        localStorage.setItem('site-theme', nextTheme);
+      });
+
+      /* ================= 2. 移动端侧栏交互 ================= */
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+
+      function toggleSidebar(open) {
+        sidebar.classList.toggle('open', open);
+        backdrop.classList.toggle('show', open);
+      }
+
+      mobileMenuBtn.addEventListener('click', () => toggleSidebar(true));
+      backdrop.addEventListener('click', () => toggleSidebar(false));
+
+      /* ================= 3. 工具函数（安全转义 & 图标解析） ================= */
+      function escapeHTML(str) {
+        if (!str) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /**
+       * 解析图标地址：
+       * - 空字符串 -> null
+       * - data: 开头 -> 原样返回
+       * - ./ 开头 -> 相对于子项目目录，拼接为 {item.path}/{icon}
+       * - 其他相对路径 -> 若未包含 item.path 前缀则按需拼接或保持相对根路径
+       */
+      function resolveIconSrc(item) {
+        const raw = (item.icon || '').trim();
+        if (!raw) return null;
+        if (raw.startsWith('data:')) return raw;
+        if (/^https?:\/\//i.test(raw) || raw.startsWith('/')) return raw;
+
+        const cleanPath = (item.path || '').replace(/^\/+|\/+$/g, '');
+        if (raw.startsWith('./')) {
+          return cleanPath ? `${cleanPath}/${raw.slice(2)}` : raw;
+        }
+        // 如果脚本直接存了相对工具目录的文件名（如 favicon.svg），拼上 item.path
+        if (cleanPath && !raw.startsWith(cleanPath + '/')) {
+          return `${cleanPath}/${raw}`;
+        }
+        return raw;
+      }
+
+      /* ================= 4. 状态管理与渲染逻辑 ================= */
+      let allProjectItems = [];
+      let indexMetaMap = {}; // 存储 type === 'index' 的目录元数据
+      let currentCategory = 'all';
+      let searchQuery = '';
+
+      const CATEGORY_META = {
+        tools: { title: '小工具', fallbackUrl: 'tools/' },
+        games: { title: '小游戏', fallbackUrl: 'games/' }
+      };
+
+      const mainContent = document.getElementById('mainContent');
+      const searchInput = document.getElementById('searchInput');
+      const navButtons = document.querySelectorAll('.nav-item');
+
+      navButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          navButtons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentCategory = btn.dataset.category;
+          toggleSidebar(false);
+          renderDashboard();
+        });
+      });
+
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        renderDashboard();
+      });
+
+      /**
+       * 提取次级目录名：
+       * 例如 path = "tools/dev/json-formatter" -> 次级目录为 "dev"
+       * 例如 path = "tools/json-formatter" -> 无次级目录（归入默认组 ""）
+       */
+      function getSubCategory(item) {
+        const parts = (item.path || '').split('/').filter(Boolean);
+        // parts[0] 是 topCategory (如 tools), parts[parts.length - 1] 是项目本身
+        if (parts.length >= 3) {
+          return parts.slice(1, -1).join(' / ');
+        }
+        return '';
+      }
+
+      function createCardHTML(item) {
+        const name = escapeHTML(item.name || item.path.split('/').pop() || '未命名项目');
+        const desc = escapeHTML(item.description || '点击打开体验');
+        const href = escapeHTML(item.url);
+        const iconSrc = resolveIconSrc(item);
+
+        const placeholderSVG = `
+          <svg class="card-icon-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>`;
+
+        const iconHTML = iconSrc
+          ? `<img src="${escapeHTML(iconSrc)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" /><span style="display:none;">${placeholderSVG}</span>`
+          : placeholderSVG;
+
+        return `
+          <a class="card" href="${href}">
+            <div class="card-icon-box">
+              ${iconHTML}
+            </div>
+            <div class="card-body">
+              <div class="card-title">
+                <span>${name}</span>
+                <svg class="card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="7" y1="17" x2="17" y2="7"></line>
+                  <polyline points="7 7 17 7 17 17"></polyline>
+                </svg>
+              </div>
+              <p class="card-desc">${desc}</p>
+            </div>
+          </a>
+        `;
+      }
+
+      function renderDashboard() {
+        // 关键词过滤
+        const filtered = allProjectItems.filter(item => {
+          if (!searchQuery) return true;
+          const hay = `${item.name} ${item.description} ${item.path}`.toLowerCase();
+          return hay.includes(searchQuery);
+        });
+
+        // 决定要渲染的顶级分类列表
+        const categoriesToShow = currentCategory === 'all'
+          ? ['tools', 'games']
+          : [currentCategory];
+
+        let html = '';
+
+        categoriesToShow.forEach(catKey => {
+          const catItems = filtered.filter(item => item.topCategory === catKey);
+          // 空状态：在“全部”视图下若某组无条目则跳过；单选分类时提示无内容
+          if (catItems.length === 0) {
+            if (currentCategory !== 'all') {
+              html += `
+                <div class="state-box">
+                  <h3>暂无匹配内容</h3>
+                  <p>${searchQuery ? '换个搜索关键词试试吧' : '该目录下还没有收录任何项目'}</p>
+                </div>`;
+            }
+            return;
+          }
+
+          const meta = CATEGORY_META[catKey] || { title: catKey, fallbackUrl: `${catKey}/` };
+          const indexEntry = indexMetaMap[catKey];
+          const sectionTitle = escapeHTML((indexEntry && indexEntry.name) || meta.title);
+          const viewAllUrl = escapeHTML((indexEntry && indexEntry.url) || meta.fallbackUrl);
+
+          // 按次级目录分组
+          const subGroupsMap = new Map();
+          catItems.forEach(item => {
+            const sub = getSubCategory(item);
+            if (!subGroupsMap.has(sub)) {
+              subGroupsMap.set(sub, []);
+            }
+            subGroupsMap.get(sub).push(item);
+          });
+
+          // 确保无次级目录的默认组排在最前，其余次级目录按名称排序
+          const sortedSubKeys = Array.from(subGroupsMap.keys()).sort((a, b) => {
+            if (a === '') return -1;
+            if (b === '') return 1;
+            return a.localeCompare(b, 'zh-CN');
+          });
+
+          let subgroupsHTML = '';
+          const hasMultipleSubgroups = sortedSubKeys.length > 1 || (sortedSubKeys.length === 1 && sortedSubKeys[0] !== '');
+
+          sortedSubKeys.forEach(subKey => {
+            const groupItems = subGroupsMap.get(subKey);
+            const cardsHTML = groupItems.map(createCardHTML).join('');
+            const groupLabel = subKey || '常用推荐';
+
+            subgroupsHTML += `
+              <div class="subgroup">
+                ${hasMultipleSubgroups ? `<div class="subgroup-header">${escapeHTML(groupLabel)}</div>` : ''}
+                <div class="cards-grid">${cardsHTML}</div>
+              </div>
+            `;
+          });
+
+          html += `
+            <section class="category-section">
+              <div class="category-header">
+                <div class="category-title-wrap">
+                  <h2 class="category-title">${sectionTitle}</h2>
+                  <span class="category-badge">${catItems.length}</span>
+                </div>
+                <a class="view-all-link" href="${viewAllUrl}">
+                  进入目录页
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </a>
+              </div>
+              ${subgroupsHTML}
+            </section>
+          `;
+        });
+
+        if (!html) {
+          html = `
+            <div class="state-box">
+              <h3>未找到匹配的项目</h3>
+              <p>没有找到与 “${escapeHTML(searchQuery)}” 相关的工具或游戏</p>
+            </div>
+          `;
+        }
+
+        mainContent.innerHTML = html;
+      }
+
+      function renderFallbackError() {
+        mainContent.innerHTML = `
+          <div class="state-box">
+            <h3>项目索引加载失败</h3>
+            <p>无法读取 projects.json 数据文件，你仍可直接访问以下静态目录：</p>
+            <div class="fallback-links">
+              <a class="fallback-btn" href="tools/">浏览小工具目录 (tools/)</a>
+              <a class="fallback-btn" href="games/">浏览小游戏目录 (games/)</a>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ================= 5. 拉取 projects.json 数据 ================= */
+      async function init() {
+        try {
+          const res = await fetch('./projects.json?v=' + Date.now(), { cache: 'no-cache' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+
+          const items = Array.isArray(data.items) ? data.items : [];
+
+          // 1. 分离 index 目录条目与实际卡片条目
+          items.forEach(item => {
+            if (item.type === 'index' && item.topCategory) {
+              // 仅记录顶级目录页信息
+              if (item.path === item.topCategory) {
+                indexMetaMap[item.topCategory] = item;
+              }
+            }
+          });
+
+          // 2. 过滤：只保留 type !== 'index' 的条目作为卡片
+          allProjectItems = items.filter(item => item.type !== 'index');
+
+          // 更新侧栏计数
+          const toolsCount = allProjectItems.filter(i => i.topCategory === 'tools').length;
+          const gamesCount = allProjectItems.filter(i => i.topCategory === 'games').length;
+          document.getElementById('count-all').textContent = allProjectItems.length;
+          document.getElementById('count-tools').textContent = toolsCount;
+          document.getElementById('count-games').textContent = gamesCount;
+
+          // 更新构建时间
+          if (data.generatedAt) {
+            const date = new Date(data.generatedAt);
+            if (!isNaN(date.getTime())) {
+              document.getElementById('updatedAt').textContent =
+                `索引更新于 ${date.toLocaleDateString('zh-CN')}`;
+            }
+          }
+
+          renderDashboard();
+        } catch (err) {
+          console.error('加载 projects.json 失败:', err);
+          renderFallbackError();
+        }
+      }
+
+      init();
+    })();
+  </script>
 </body>
 </html>
