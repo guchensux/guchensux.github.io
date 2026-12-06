@@ -6,42 +6,64 @@ const ROOT = path.resolve(__dirname, '..');
 const SCAN_DIRS = ['tools', 'games'];
 const OUTPUT = path.join(ROOT, 'projects.json');
 
-// 解析单个 index.html 中的 meta 与 title
+// 解析单个 index.html 中的 meta（收集每个 meta 的所有属性）
 function parseMeta(html) {
   const result = {};
 
-  // 匹配 <meta ...>，兼容 name/content 属性顺序任意
   const metaRegex = /<meta\s+([^>]*?)\/?>/gi;
   let m;
   while ((m = metaRegex.exec(html)) !== null) {
-    const attrs = m[1];
-    const nameMatch = attrs.match(/\bname\s*=\s*["']([^"']+)["']/i);
-    const contentMatch = attrs.match(/\bcontent\s*=\s*["']([^"']*)["']/i);
-    if (nameMatch && contentMatch) {
-      result[nameMatch[1].trim()] = contentMatch[1];
+    const attrsStr = m[1];
+    const attrs = {};
+    // 逐个提取属性 key="value" 或 key='value' 或 key=value
+    const attrRegex = /([\w:-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/g;
+    let a;
+    while ((a = attrRegex.exec(attrsStr)) !== null) {
+      let val = a[2];
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      attrs[a[1].toLowerCase()] = val;
+    }
+    if (attrs.name) {
+      result[attrs.name.trim()] = attrs;
     }
   }
 
-  // 额外取 <title>，作为 application-name 缺失时的兜底
+  // 取 <title> 作为 application-name 缺失时的兜底
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   if (titleMatch) {
-    result['__title'] = titleMatch[1].trim();
-  }
-
-  // 取 rel="icon" 的 href，作为 project:icon 缺失时的兜底
-  const iconRegex = /<link\s+([^>]*?)\/?>/gi;
-  let l;
-  while ((l = iconRegex.exec(html)) !== null) {
-    const attrs = l[1];
-    const relMatch = attrs.match(/\brel\s*=\s*["']([^"']+)["']/i);
-    const hrefMatch = attrs.match(/\bhref\s*=\s*["']([^"']*)["']/i);
-    if (relMatch && hrefMatch && /\bicon\b/i.test(relMatch[1])) {
-      result['__icon'] = hrefMatch[1];
-      break;
-    }
+    result['__title'] = { content: titleMatch[1].trim() };
   }
 
   return result;
+}
+
+// 读取某个 meta 字段的文本值：优先 content，其次 href
+function metaText(meta, name) {
+  const entry = meta[name];
+  if (!entry) return '';
+  if (entry.content !== undefined) return entry.content;
+  if (entry.href !== undefined) return entry.href;
+  return '';
+}
+
+// 图标路径规范化：返回站点绝对路径或原样保留的特殊形式
+function resolveIconPath(value, itemPath) {
+  const v = (value || '').trim();
+  if (!v) return '';
+  // data URI
+  if (/^data:/i.test(v)) return v;
+  // 协议或协议相对
+  if (/^(https?:)?\/\//i.test(v)) return v;
+  // 已是站点绝对路径
+  if (v.startsWith('/')) return v;
+  // 其他相对路径：相对于该工具目录解析成仓库根相对路径，再加前导 /
+  const joined = path.posix.join(itemPath, v);
+  return '/' + joined;
 }
 
 // 递归查找目录下所有 index.html
@@ -63,7 +85,6 @@ function findIndexFiles(dir, baseRel) {
     if (fs.existsSync(indexFile)) {
       results.push({ dir: full, indexFile, rel });
     }
-    // 继续递归，支持细分目录
     results.push(...findIndexFiles(full, rel));
   }
   return results;
@@ -79,7 +100,6 @@ function main() {
       continue;
     }
 
-    // 顶层目录页本身（tools/index.html、games/index.html）
     const topIndex = path.join(topDir, 'index.html');
     const candidates = [];
     if (fs.existsSync(topIndex)) {
@@ -90,36 +110,39 @@ function main() {
     for (const c of candidates) {
       const html = fs.readFileSync(c.indexFile, 'utf8');
       const meta = parseMeta(html);
-      const type = (meta['project:type'] || '').trim();
 
-      // 目录页不是工具卡片，但记录下来供前端分组/返回链接使用
+      const type = metaText(meta, 'project:type').trim();
       const isIndexPage = type === 'index';
 
-      const name =
-        meta['application-name'] ||
-        (meta['__title'] ? meta['__title'].replace(/\s*[-|–—].*$/, '').trim() : '') ||
+      const rawName =
+        metaText(meta, 'application-name') ||
+        (meta['__title'] ? meta['__title'].content : '') ||
         path.basename(c.dir);
 
+      // application-name 兜底时去掉可能的站点后缀
+      const name = metaText(meta, 'application-name')
+        ? rawName.trim()
+        : rawName.replace(/\s*[-|–—].*$/, '').trim();
+
+      const description = metaText(meta, 'description');
+      const icon = resolveIconPath(metaText(meta, 'project:icon'), c.rel);
+
       const item = {
-        // 完整相对路径作为主键，保证细分目录同名不冲突
         path: c.rel,
-        // 指向实际页面
         url: `${c.rel}/`,
         name,
-        description: meta['description'] || '',
-        icon: meta['project:icon'] || meta['__icon'] || '',
+        description,
+        icon,
         type: isIndexPage ? 'index' : 'tool',
         topCategory: top,
       };
 
-      // 可选：保留原始 type 值，方便以后扩展 game 等
       if (type && !isIndexPage) item.rawType = type;
 
       items.push(item);
     }
   }
 
-  // 按 topCategory + path 排序，输出稳定
   items.sort((a, b) =>
     a.topCategory === b.topCategory
       ? a.path.localeCompare(b.path)
