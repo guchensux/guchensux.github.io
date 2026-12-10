@@ -1,0 +1,49 @@
+{
+  "audio": {
+    "volume": 3.85,
+    "reverb": 0.38,
+    "reverbSeconds": 3.2,
+    "transpose": 0
+  },
+  "envelope": {
+    "attack": 0.008,
+    "decay": 9.6
+  },
+  "harmonics": [
+    { "mult": 1, "detune": 0,   "amp": 1.00, "decay": 1.00 },
+    { "mult": 1, "detune": 2.4, "amp": 0.32, "decay": 0.96 },
+    { "mult": 2, "detune": 0,   "amp": 0.40, "decay": 0.86 },
+    { "mult": 3, "detune": 0,   "amp": 0.15, "decay": 0.70 },
+    { "mult": 4, "detune": 1.4, "amp": 0.08, "decay": 0.58 },
+    { "mult": 8, "detune": 0,   "amp": 0.02, "decay": 0.26 }
+  ],
+  "tapNote": "C5",
+  "bass": {
+    "enabled": false,
+    "root": "C3",
+    "fifth": "G3",
+    "velocity": 0.055,
+    "duration": 2.0,
+    "interval": 8
+  },
+  "melodies": [
+    ["C5","G5","A5","G5","E5","G5","C6","A5","G5","E5","D5","C5","D5","E5","G5","A5","C6","G5","E5","D5","C5","D5","G5","C5"],
+    ["G5","C6","A5","G5","E5","D5","C5","D5","E5","G5","A5","C6","A5","G5","E5","D5","C5","D5","E5","G5","A5","G5","E5","D5"],
+    { "notes": ["A5","G5","E5","D5","C5","D5","E5","G5","A5","C6","A5","G5","E5","G5","A5","C6","A5","G5","E5","D5","C5","D5","E5","C5"],
+      "velocity": 0.14, "duration": 3.2 },
+    [74, 72, 74, 76, 79, 76, 74, 72, 69, 72, 74, 79, 81, 79, 76, 74, 72, 74, 76, 81, 79, 76, 74, 72],
+    ["C5","E5","G5","C6","A5","G5","E5","C5","D5","G5","A5","C6","A5","G5","E5","D5","C5","D5","E5","G5","A5","G5","E5","C5"]
+  ],
+  "melodyStyle": {
+    "accents": [0.150, 0.132, 0.118, 0.132],
+    "humanizeMs": 12,
+    "durationRange": [3.0, 3.6],
+    "resetAfterMs": 7000
+  },
+  "effects": {
+    "win":    { "notes": ["C5","E5","G5","C6"], "velocity": 0.10,  "duration": 2.4, "stagger": 0.085 },
+    "lose":   { "notes": ["C5","G4","E4","C4"], "velocity": 0.085, "duration": 1.4, "stagger": 0.16  },
+    "bump":   { "note":  "C4", "velocity": 0.075, "duration": 1.1 },
+    "camera": { "note":  "C5", "velocity": 0.024, "duration": 0.55, "throttleMs": 160 }
+  }
+}
