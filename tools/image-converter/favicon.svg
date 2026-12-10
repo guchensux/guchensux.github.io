@@ -14,7 +14,6 @@
 
   <circle cx="14" cy="13.5" r="2" fill="#fff"/>
   <path fill="#fff" d="M 10.375 21.176l 5.7 -5.647l 3.325 3.294l 2.375 -2.353l 3.325 4.706z"/>
-
   <rect x="21" y="24" width="20" height="17" rx="4" fill="#fff"/>
   <circle cx="27" cy="29.5" r="2" fill="#6a52e8"/>
   <path d="M23.5 38l6-6 3.5 3.5 2.5-2.5 3.5 5z" fill="#6a52e8"/>
