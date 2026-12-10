@@ -36,13 +36,15 @@ window.APP_CONFIG = {
         {
             name: "默认背景",
             urls: [
-               // "./bg01.jpg"
                "https://imgs.aixifan.com/newUpload/14666943_08afc7aa4bb0479c8134489692052982.jpg",
+               "./bg01.jpg",
+               "https://i.postimg.cc/KzQbzNQP/bg01.jpg",
             ]
         },
         {
             name: "默认背景2",
             urls: [
+                "https://imgs.aixifan.com/newUpload/14666943_26cb47764e904b9c908392a53fd0d9d0.png",
                "./bg02.png"
             ]
         }
