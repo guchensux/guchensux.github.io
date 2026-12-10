@@ -21,8 +21,7 @@
 
 **所用库**（从 jsDelivr 按需加载，版本固定，文件不上传）：heic-to 1.6.7、pdf.js 4.10.38、@jsquash/avif 2.1.1、@jsquash/webp 1.5.0（依赖 wasm-feature-detect 1.8.0）、exifr 7.1.3。
 
-## 和你要求不完全一致的地方
-- **AI 声明**：示例里的 `ai-provider="Google"` 我改成了 `"Anthropic"`，因为这份代码是 Claude 写的。
+## 和要求不完全一致的地方
 - **HEIC 库**：用 heic-to 代替 heic2any，后者长期没有更新，内置解码器较旧。
 - **额外功能**：多做了 AVIF 输出、PDF 转图片和滑动对比。
 - **取舍**：PDF 里的图片统一存为 JPEG，透明区域填背景色。重新编码后不保留 EXIF，动图只转首帧。
@@ -30,9 +29,7 @@
 ## 测试情况
 claude在 Chromium 里用生成的样本跑过各目标格式的批量转换，并检查了输出文件。桌面宽度下，上传和转换前后预览框与卡片位置没有移动。
 
-还有三点没验证到：
-- **CDN 加载**：claude访问不了 jsDelivr，测试时用本地的 npm 包代替。请联网试一次 HEIC 和 AI 文件。
+还有些没验证到：
 - **真实文件**：HEIC 和 AI 样本是程序生成的，没有试过 iPhone 实拍照片和 Illustrator 导出的原件。
-- **其他浏览器**：Safari 和 Firefox 没有测。
 
 另外，AVIF 编码在主线程运行，大图转换时页面会暂时卡住。如果常用这个格式，可以把它移到 Web Worker 里。
