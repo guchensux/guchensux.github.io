@@ -1687,28 +1687,27 @@ class PianoSoundFX {
   setReverb(v) { this.config.audio.reverb = v; if (this.ctx) this._applyBusGains(); }
 }
 
-// ---- 初始化 ----
-let sound = null;
-const pending = [];
+// ---- 初始化：先放一个空实现，避免任何调用方出现 null ----
+const NOOP_SOUND = {
+  selectNewMelody() {}, playMelodyStep() {}, playCameraSoftKey() {},
+  playBump() {}, playWin() {}, playLose() {},
+  setVolume() {}, setReverb() {}, unlock() {},
+};
 
-function withSound(fn) {
-  if (sound) fn(sound);
-  else pending.push(fn);
-}
+let sound = NOOP_SOUND;
+let soundReady = false;
 
 (async () => {
   try {
-    sound = await PianoSoundFX.fromURL('./piano-config.json');
-    pending.splice(0).forEach(fn => { try { fn(sound); } catch (e) { console.warn(e); } });
+    const real = await PianoSoundFX.fromURL('./piano-config.json');
+    sound = real;           // 原子替换，后续调用直接走真实实例
+    soundReady = true;
+    console.log('音频配置已加载');
   } catch (err) {
-    pending.length = 0;
-    console.error('音频配置加载失败：', err);
+    console.warn('音频配置加载失败，音效将静音：', err);
+    // sound 保持 NOOP_SOUND，所有调用安全无副作用
   }
 })();
-
-// ---- 调用方 ----
-withSound(s => s.playMelodyStep());
-withSound(s => s.playCameraSoftKey());
 
     // ============================================================================
     // 3. 高速空间编码与多轮廓点阵生成器
