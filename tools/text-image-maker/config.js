@@ -27,7 +27,7 @@ window.APP_CONFIG = {
             "https://imgs.aixifan.com/newUpload/14666943_08afc7aa4bb0479c8134489692052982.jpg",
             "./bg01.jpg",
             "https://i.postimg.cc/KzQbzNQP/bg01.jpg", // 降分辨率，长边1280px
-            // https://imgs.aixifan.com/newUpload/14666943_737c5870bd714a93b3722e134a23b231.jpg 看看删掉原始来源，图片会不会删
+            // https://imgs.aixifan.com/newUpload/14666943_737c5870bd714a93b3722e134a23b231.jpg 看一看删掉原始来源，图片会不会删
         ]
     },
 
