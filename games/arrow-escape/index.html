@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="ai-disclosure" content="ai-assisted" ai-model="Gemini,ChatGPT,DeepSeek,Seed,Claude" ai-provider="Anthropic,Google,DeepSeek,Bytedance">
+  <meta name="ai-disclosure" content="ai-assisted" ai-model="Gemini,ChatGPT,DeepSeek,Seed,Claude" ai-provider="Google,OpenAI,DeepSeek,Bytedance,Anthropic">
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <title>挪箭头</title>
   <meta name="application-name" content="挪箭头">
@@ -544,12 +544,21 @@
     .imm-hearts { color: var(--accent-rose); font-weight: 700; }
     .imm-level { color: var(--accent-blue); font-weight: 700; }
 
-    .immersive-exit {
+    /* 两级全屏：网页全屏（只隐藏按钮）→ 完全全屏（系统全屏，不改窗口尺寸以外的东西） */
+    .immersive-actions {
       position: fixed;
       top: calc(var(--safe-top) + 12px);
       right: 12px;
       z-index: 25;
       display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    body.immersive .immersive-actions { display: flex; }
+    /* 已经进入完全全屏时，隐藏“进入完全全屏”按钮 */
+    body.native-fs .immersive-enter-fs { display: none !important; }
+
+    .immersive-tool-btn {
       width: 38px;
       height: 38px;
       border-radius: 12px;
@@ -559,15 +568,16 @@
       -webkit-backdrop-filter: blur(12px);
       color: var(--text-secondary);
       box-shadow: var(--shadow-sm);
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       opacity: 0.72;
-      transition: opacity 0.16s ease, transform 0.12s ease;
+      transition: opacity 0.16s ease, transform 0.12s ease, color 0.16s ease;
     }
-    .immersive-exit:hover { opacity: 1; color: var(--text-primary); }
-    .immersive-exit:active { transform: scale(0.92); }
-    body.immersive .immersive-exit { display: inline-flex; }
+    .immersive-tool-btn:hover { opacity: 1; color: var(--text-primary); }
+    .immersive-tool-btn:active { transform: scale(0.92); }
+    .immersive-tool-btn:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 
     /* ==========================================================================
        4. 弹窗、设置抽屉与 Toast 提示
@@ -1055,8 +1065,8 @@
         </svg>
       </button>
 
-      <!-- 全屏（沉浸）模式 -->
-      <button id="btn-fullscreen" class="icon-btn" title="全屏游玩（隐藏按钮，快捷键 F）">
+      <!-- 网页全屏（隐藏按钮，不改窗口尺寸） -->
+      <button id="btn-fullscreen" class="icon-btn" title="网页全屏（隐藏按钮，快捷键 F）">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
         </svg>
@@ -1098,12 +1108,19 @@
     <div id="hud-gesture-hint" class="hint-subchip">1:1 拖拽平移 · 滚轮/双指缩放 · 点击移出贪吃蛇箭头</div>
   </div>
 
-  <!-- 全屏模式下唯一的退出按钮 -->
-  <button id="btn-exit-immersive" class="immersive-exit" title="退出全屏（Esc / F）" aria-label="退出全屏">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
-    </svg>
-  </button>
+  <!-- 网页全屏模式下的悬浮按钮：进入完全全屏 / 退出 -->
+  <div class="immersive-actions">
+    <button id="btn-native-fullscreen" class="immersive-tool-btn immersive-enter-fs" title="进入完全全屏" aria-label="进入完全全屏">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+      </svg>
+    </button>
+    <button id="btn-exit-immersive" class="immersive-tool-btn" title="退出全屏（Esc / F）" aria-label="退出全屏">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+      </svg>
+    </button>
+  </div>
 
   <!-- 右下角快捷缩放按钮（含居中重置视角，移动端同样可用） -->
   <div class="zoom-controls">
@@ -1386,8 +1403,9 @@
      * 本版改动：
      * 1. 移动端顶栏改为两行网格布局，所有按钮与信息完整可见，并适配刘海屏安全区。
      * 2. 五档难度的关卡进度与最佳成绩独立存储（自动迁移旧版存档）。
-     * 3. 新增全屏沉浸模式：隐藏全部按钮，仅保留棋盘、极简状态与退出按钮。
-     * 4. 自适应缩放重写：小棋盘按可用区域放大铺满，同时限制单格最大像素。
+     * 3. 全屏改为两级：网页全屏（只隐藏按钮，不改窗口尺寸）→ 完全全屏（系统全屏，移动端保持竖屏）。
+     * 4. 视角锁定后的滑动、箭头撞墙均不再弹文字提示，改为箭头抖动反馈。
+     * 5. 自适应缩放重写：小棋盘按可用区域放大铺满，同时限制单格最大像素。
      * ============================================================================
      */
 
@@ -2530,8 +2548,9 @@ let soundReady = false;
 
           arrow.bumpState = {
             t: 0,
-            duration: 0.36,
+            duration: 0.46,
             maxAdvance,
+            shakeAmp: Math.max(2.2, spacing * 0.12),
           };
           arrow.flashRed = 1.0;
           this.combo = 0;
@@ -2555,9 +2574,8 @@ let soundReady = false;
             if (this.hearts === 0) {
               this.handleLose('生命值已耗尽');
             }
-          } else {
-            showToast('前方有阻挡，换个顺序试试');
           }
+          // 撞到阻挡时不弹文字提示，只靠箭头抖动 + 变红 + 撞击音效反馈
         }
       }
 
@@ -3044,6 +3062,17 @@ let soundReady = false;
               { x: headPt.x + arr.dc * (advance + 20), y: headPt.y + arr.dr * (advance + 20) }
             ];
             renderPts = slicePolylineByDistance(extendedTrack, advance, advance + totalLen);
+
+            // 撞击后的快速衰减横向抖动，强化“被顶住”的手感
+            const shakeAmp = arr.bumpState.shakeAmp || 0;
+            if (shakeAmp > 0 && renderPts.length >= 2) {
+              const wobble = Math.sin(t * Math.PI * 7.2) * shakeAmp * Math.pow(1 - t, 1.6);
+              if (Math.abs(wobble) > 0.01) {
+                const nx = -arr.dr;
+                const ny = arr.dc;
+                renderPts = renderPts.map(pt => ({ x: pt.x + nx * wobble, y: pt.y + ny * wobble }));
+              }
+            }
           } else {
             renderPts = slicePolylineByDistance(basePts, 0, totalLen * easedGrow);
           }
@@ -3288,18 +3317,13 @@ let soundReady = false;
       toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 
-    let lockNoticeTimer = null;
+    // 视角锁定时仅用锁头图标的轻微抖动做反馈，不弹文字提示，避免打断操作
     function triggerLockShakeFeedback() {
       const btn = document.getElementById('btn-lock-view');
+      if (!btn || btn.offsetParent === null) return;
       btn.classList.remove('lock-shake');
       void btn.offsetWidth;
       btn.classList.add('lock-shake');
-      if (!lockNoticeTimer) {
-        showToast(document.body.classList.contains('immersive')
-          ? '视角已锁定，退出全屏后可解锁'
-          : '视角已锁定，点击右上角锁头解锁');
-        lockNoticeTimer = setTimeout(() => { lockNoticeTimer = null; }, 1600);
-      }
     }
 
     function syncLockAndSoundUI() {
@@ -3454,13 +3478,16 @@ let soundReady = false;
     }
 
     // ============================================================================
-    // 全屏沉浸模式（系统全屏 + 隐藏全部按钮；不支持系统全屏的浏览器仍隐藏按钮）
+    // 两级全屏
+    // 1) 网页全屏：只隐藏页面按钮，不请求系统全屏，窗口尺寸不变，移动端不会转横屏
+    // 2) 完全全屏：在网页全屏基础上点击右上角按钮，再请求系统全屏（移动端强制保持竖屏）
     // ============================================================================
     function getNativeFsElement() {
       return document.fullscreenElement || document.webkitFullscreenElement || null;
     }
 
     let usingNativeFs = false;
+    let lastWebFsToastAt = 0;
 
     function refitAfterLayout(game) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -3469,39 +3496,100 @@ let soundReady = false;
       }));
     }
 
-    function enterImmersive(game) {
+    function isTouchLike() {
+      return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        || /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent || '');
+    }
+
+    // 移动端完全全屏后锁定竖屏，避免浏览器自动横屏；不支持的浏览器静默跳过
+    function lockPortraitIfPossible() {
+      if (!isTouchLike()) return;
+      try {
+        const so = screen.orientation;
+        if (so && typeof so.lock === 'function') {
+          const p = so.lock('portrait');
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function unlockOrientationIfPossible() {
+      try {
+        const so = screen.orientation;
+        if (so && typeof so.unlock === 'function') so.unlock();
+      } catch (e) {}
+    }
+
+    // 第一级：网页全屏（隐藏按钮，不改变窗口大小、不转屏）
+    function enterWebFullscreen(game) {
       if (document.body.classList.contains('immersive')) return;
       document.body.classList.add('immersive');
       refitAfterLayout(game);
 
-      const el = document.documentElement;
-      try {
-        if (el.requestFullscreen) {
-          const p = el.requestFullscreen({ navigationUI: 'hide' });
-          usingNativeFs = true;
-          if (p && p.catch) p.catch(() => { usingNativeFs = false; });
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
-          usingNativeFs = true;
-        } else {
-          usingNativeFs = false;
-          showToast('已隐藏按钮，点击右上角退出');
-        }
-      } catch (e) {
-        usingNativeFs = false;
+      const now = Date.now();
+      if (now - lastWebFsToastAt > 1500) {
+        lastWebFsToastAt = now;
+        showToast('已进入网页全屏');
       }
     }
 
+    // 第二级：完全全屏（系统全屏）
+    function enterNativeFullscreen(game) {
+      if (!document.body.classList.contains('immersive')) enterWebFullscreen(game);
+
+      const el = document.documentElement;
+      const finishOk = () => {
+        usingNativeFs = true;
+        document.body.classList.add('native-fs');
+        lockPortraitIfPossible();
+        refitAfterLayout(game);
+      };
+      const finishFail = () => {
+        usingNativeFs = false;
+        document.body.classList.remove('native-fs');
+        showToast('当前浏览器不支持完全全屏');
+      };
+
+      try {
+        let p = null;
+        if (el.requestFullscreen) p = el.requestFullscreen({ navigationUI: 'hide' });
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+
+        if (p && typeof p.then === 'function') {
+          p.then(finishOk).catch(finishFail);
+        } else if (el.requestFullscreen || el.webkitRequestFullscreen) {
+          finishOk();
+        } else {
+          finishFail();
+        }
+      } catch (e) {
+        finishFail();
+      }
+    }
+
+    function exitNativeFullscreen(game) {
+      const wasNative = !!getNativeFsElement() || usingNativeFs;
+      usingNativeFs = false;
+      document.body.classList.remove('native-fs');
+      unlockOrientationIfPossible();
+      if (wasNative) {
+        try {
+          if (document.exitFullscreen) {
+            const p = document.exitFullscreen();
+            if (p && p.catch) p.catch(() => {});
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        } catch (e) {}
+      }
+      if (game) refitAfterLayout(game);
+    }
+
+    // 彻底退出全屏（网页全屏 + 完全全屏一起退出）
     function exitImmersive(game) {
       if (!document.body.classList.contains('immersive')) return;
       document.body.classList.remove('immersive');
-      if (getNativeFsElement()) {
-        try {
-          if (document.exitFullscreen) document.exitFullscreen();
-          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-        } catch (e) {}
-      }
-      usingNativeFs = false;
+      exitNativeFullscreen(game);
       refitAfterLayout(game);
     }
 
@@ -3518,6 +3606,13 @@ let soundReady = false;
       syncModeButtons();
 
       const game = new SnakeArrowGame();
+
+      // 不支持系统全屏的浏览器（如 iPhone 版 Safari）直接隐藏“完全全屏”按钮，避免点了没反应
+      const rootEl = document.documentElement;
+      if (!rootEl.requestFullscreen && !rootEl.webkitRequestFullscreen) {
+        const fsBtn = document.getElementById('btn-native-fullscreen');
+        if (fsBtn) fsBtn.style.display = 'none';
+      }
 
       // 切换难度：自动载入该难度自己的关卡进度
       const switchDifficulty = (diffKey) => {
@@ -3576,18 +3671,27 @@ let soundReady = false;
         showToast(state.settings.viewLocked ? '已锁定棋盘移动与缩放' : '已解锁棋盘移动与缩放');
       });
 
-      // 全屏
-      document.getElementById('btn-fullscreen').addEventListener('click', () => enterImmersive(game));
+      // 全屏：顶栏按钮 = 网页全屏；网页全屏里的悬浮按钮 = 完全全屏
+      document.getElementById('btn-fullscreen').addEventListener('click', () => enterWebFullscreen(game));
+      document.getElementById('btn-native-fullscreen').addEventListener('click', () => enterNativeFullscreen(game));
       document.getElementById('btn-exit-immersive').addEventListener('click', () => exitImmersive(game));
 
       const onNativeFsChange = () => {
-        if (getNativeFsElement()) {
+        const fsEl = getNativeFsElement();
+        if (fsEl) {
+          usingNativeFs = true;
+          document.body.classList.add('native-fs');
+          lockPortraitIfPossible();
           refitAfterLayout(game);
-        } else if (usingNativeFs && document.body.classList.contains('immersive')) {
-          // 用户通过 Esc / 系统手势退出了系统全屏，同步恢复按钮
+        } else {
+          const wasNative = usingNativeFs;
           usingNativeFs = false;
-          document.body.classList.remove('immersive');
-          refitAfterLayout(game);
+          document.body.classList.remove('native-fs');
+          if (wasNative) {
+            unlockOrientationIfPossible();
+            // 用 Esc / 系统手势退出系统全屏时，回退到网页全屏（按钮仍然隐藏）
+            refitAfterLayout(game);
+          }
         }
       };
       document.addEventListener('fullscreenchange', onNativeFsChange);
@@ -3599,8 +3703,9 @@ let soundReady = false;
         if (document.querySelector('.modal-overlay.open')) return;
         if (e.key === 'f' || e.key === 'F') {
           e.preventDefault();
-          if (document.body.classList.contains('immersive')) exitImmersive(game);
-          else enterImmersive(game);
+          if (!document.body.classList.contains('immersive')) enterWebFullscreen(game);
+          else if (!getNativeFsElement()) enterNativeFullscreen(game);
+          else exitImmersive(game);
         } else if (e.key === 'Escape' && document.body.classList.contains('immersive') && !getNativeFsElement()) {
           exitImmersive(game);
         }
