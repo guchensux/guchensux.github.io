@@ -2,15 +2,15 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="ai-disclosure" content="ai-assisted" ai-model="Gemini,ChatGPT,DeepSeek,Seed" ai-provider="Anthropic,Google,DeepSeek,Bytedance">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="ai-disclosure" content="ai-assisted" ai-model="Gemini,ChatGPT,DeepSeek,Seed,Claude" ai-provider="Anthropic,Google,DeepSeek,Bytedance">
   <link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg">
   <title>挪箭头</title>
   <meta name="application-name" content="挪箭头">
   <meta name="description" content="箭头迷宫，点击移走箭头">
   <meta name="project:icon" type="image/svg+xml" href="./favicon.svg">
   <meta name="project:type" content="game">
-  
+
   <link rel="preload" href="./piano-config.json" as="fetch" crossorigin="anonymous">
   <style>
     /* ==========================================================================
@@ -19,6 +19,11 @@
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      /* 顶栏高度：移动端两行布局，桌面端单行布局 */
+      --topbar-h: 92px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
 
       --bg-canvas: #f4f6f9;
       --bg-panel: rgba(255, 255, 255, 0.88);
@@ -42,6 +47,13 @@
       --shadow-modal: 0 24px 60px rgba(15, 23, 42, 0.22);
       --backdrop-modal: rgba(15, 23, 42, 0.42);
     }
+
+    @media (min-width: 1024px) {
+      :root { --topbar-h: 60px; }
+    }
+
+    /* 全屏沉浸模式：顶栏高度归零 */
+    body.immersive { --topbar-h: 0px; }
 
     html.dark {
       --bg-canvas: #0b0f17;
@@ -87,35 +99,49 @@
     }
 
     /* ==========================================================================
-       2. 固定毛玻璃顶栏与全平铺高亮难度条
+       2. 固定毛玻璃顶栏（移动端两行 / 桌面端单行网格布局）
        ========================================================================== */
     .topbar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 60px;
+      height: calc(var(--topbar-h) + var(--safe-top));
       z-index: 30;
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 46px 40px;
+      grid-template-areas:
+        "left right"
+        "diff center";
+      column-gap: 8px;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 0 10px;
+      padding: var(--safe-top) 10px 6px;
       background: var(--bg-panel);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border-color);
     }
 
-    @media (min-width: 768px) {
-      .topbar { padding: 0 20px; }
+    @media (min-width: 1024px) {
+      .topbar {
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        grid-template-rows: 60px;
+        grid-template-areas: "left diff center right";
+        column-gap: 12px;
+        padding: var(--safe-top) 20px 0;
+      }
     }
 
     .topbar-left, .topbar-center, .topbar-right {
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
     }
+    .topbar-left { grid-area: left; }
+    .topbar-center { grid-area: center; justify-self: end; }
+    .topbar-right { grid-area: right; justify-self: end; gap: 4px; }
 
     .brand {
       display: flex;
@@ -137,10 +163,12 @@
       align-items: center;
       justify-content: center;
       box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32);
+      overflow: hidden;
     }
+    .brand-icon img { width: 100%; height: 100%; display: block; }
 
     .brand-title { display: none; }
-    @media (min-width: 960px) { .brand-title { display: inline; } }
+    @media (min-width: 1200px) { .brand-title { display: inline; } }
 
     .pill-group {
       display: flex;
@@ -153,14 +181,22 @@
       font-size: 12px;
       font-weight: 600;
       white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
     }
 
-    .pill-level { color: var(--accent-blue); }
-    .pill-sep { color: var(--text-muted); font-weight: 400; }
-    .pill-shape { color: var(--text-secondary); }
+    .pill-level { color: var(--accent-blue); flex-shrink: 0; }
+    .pill-sep { color: var(--text-muted); font-weight: 400; flex-shrink: 0; }
+    .pill-shape {
+      color: var(--text-secondary);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     /* 顶栏全部 5 档难度平铺高亮条 */
     .top-diff-bar {
+      grid-area: diff;
       display: flex;
       align-items: center;
       gap: 3px;
@@ -170,19 +206,20 @@
       border: 1px solid var(--border-color);
       overflow-x: auto;
       scrollbar-width: none;
-      max-width: 44vw;
+      min-width: 0;
     }
     .top-diff-bar::-webkit-scrollbar { display: none; }
-    @media (min-width: 640px) {
-      .top-diff-bar { max-width: none; gap: 4px; }
+    @media (min-width: 1024px) {
+      .top-diff-bar { justify-self: start; gap: 4px; }
     }
 
     .top-diff-btn {
+      flex: 1 0 auto;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
       padding: 4px 8px;
       border-radius: 8px;
@@ -190,8 +227,11 @@
       white-space: nowrap;
       transition: all 0.18s ease;
     }
-    @media (min-width: 768px) {
-      .top-diff-btn { font-size: 12px; padding: 4px 10px; }
+    @media (max-width: 420px) {
+      .top-diff-btn { font-size: 11px; padding: 4px 6px; }
+    }
+    @media (min-width: 1024px) {
+      .top-diff-btn { flex: 0 0 auto; padding: 4px 10px; }
     }
     .top-diff-btn:hover {
       background: var(--bg-hover);
@@ -220,6 +260,7 @@
       background: var(--accent-rose-soft);
       border: 1px solid rgba(244, 63, 94, 0.22);
       flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .heart-svg {
@@ -279,6 +320,10 @@
     @media (min-width: 640px) {
       .icon-btn { width: 36px; height: 36px; }
     }
+    @media (max-width: 400px) {
+      .icon-btn { width: 32px; height: 32px; }
+      .topbar-right { gap: 2px; }
+    }
     .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
     .icon-btn:active { transform: scale(0.92); }
 
@@ -315,7 +360,7 @@
        ========================================================================== */
     .canvas-wrapper {
       position: fixed;
-      top: 60px;
+      top: calc(var(--topbar-h) + var(--safe-top));
       left: 0;
       right: 0;
       bottom: 0;
@@ -331,7 +376,7 @@
 
     .hud-floating-left {
       position: fixed;
-      top: 72px;
+      top: calc(var(--topbar-h) + var(--safe-top) + 12px);
       left: 12px;
       z-index: 20;
       pointer-events: none;
@@ -355,6 +400,7 @@
       font-size: 12px;
       color: var(--text-secondary);
       width: fit-content;
+      white-space: nowrap;
     }
 
     .pulse-dot {
@@ -379,7 +425,7 @@
     .zoom-controls {
       position: fixed;
       right: 12px;
-      bottom: 84px;
+      bottom: calc(84px + var(--safe-bottom));
       z-index: 20;
       display: flex;
       flex-direction: column;
@@ -401,7 +447,7 @@
 
     .bottom-dock {
       position: fixed;
-      bottom: 16px;
+      bottom: calc(14px + var(--safe-bottom));
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
@@ -479,11 +525,56 @@
     @media (min-width: 480px) { .action-label { display: inline; } }
 
     /* ==========================================================================
+       3.5 全屏沉浸模式：隐藏全部按钮，只保留棋盘与极简信息
+       ========================================================================== */
+    body.immersive .topbar,
+    body.immersive .bottom-dock,
+    body.immersive .zoom-controls,
+    body.immersive .hint-subchip,
+    body.immersive .hide-imm {
+      display: none !important;
+    }
+
+    .imm-only { display: none; }
+    body.immersive .imm-only { display: inline-flex; align-items: center; gap: 3px; }
+    body.immersive .imm-only.is-empty { display: none; }
+
+    .imm-timer { font-family: var(--font-mono); font-weight: 700; color: var(--accent-amber); }
+    .imm-timer.danger { color: var(--accent-rose); }
+    .imm-hearts { color: var(--accent-rose); font-weight: 700; }
+    .imm-level { color: var(--accent-blue); font-weight: 700; }
+
+    .immersive-exit {
+      position: fixed;
+      top: calc(var(--safe-top) + 12px);
+      right: 12px;
+      z-index: 25;
+      display: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-secondary);
+      box-shadow: var(--shadow-sm);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.72;
+      transition: opacity 0.16s ease, transform 0.12s ease;
+    }
+    .immersive-exit:hover { opacity: 1; color: var(--text-primary); }
+    .immersive-exit:active { transform: scale(0.92); }
+    body.immersive .immersive-exit { display: inline-flex; }
+
+    /* ==========================================================================
        4. 弹窗、设置抽屉与 Toast 提示
        ========================================================================== */
     .toast {
       position: fixed;
-      top: 72px;
+      top: calc(var(--topbar-h) + var(--safe-top) + 12px);
       left: 50%;
       transform: translate(-50%, -10px);
       z-index: 60;
@@ -503,6 +594,7 @@
       opacity: 1;
       transform: translate(-50%, 0);
     }
+    body.immersive .toast { top: calc(var(--safe-top) + 60px); }
 
     .modal-overlay {
       position: fixed;
@@ -590,7 +682,6 @@
       text-align: right;
     }
 
-    /* 5 档难度全平铺高亮网格 */
     .seg-grid-5 {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -757,7 +848,6 @@
       transform: translateX(20px);
     }
 
-    /* 一键清除本地数据危险操作区 */
     .danger-zone {
       padding: 12px 14px;
       border-radius: 16px;
@@ -904,7 +994,7 @@
 </head>
 <body>
 
-  <!-- 固定顶栏 -->
+  <!-- 固定顶栏：移动端两行（品牌+关卡+按钮 / 难度+生命+计时），桌面端单行 -->
   <header class="topbar">
     <div class="topbar-left">
       <div class="brand">
@@ -919,15 +1009,15 @@
         <span class="pill-sep">·</span>
         <span id="hud-shape" class="pill-shape">方形</span>
       </div>
+    </div>
 
-      <!-- 全部 5 档难度直接展示并高亮 -->
-      <div class="top-diff-bar" role="group" aria-label="难度选择">
-        <button class="top-diff-btn" data-diff="easy">入门</button>
-        <button class="top-diff-btn" data-diff="normal">标准</button>
-        <button class="top-diff-btn" data-diff="hard">困难</button>
-        <button class="top-diff-btn" data-diff="master">大师</button>
-        <button class="top-diff-btn" data-diff="grandmaster">宗师</button>
-      </div>
+    <!-- 全部 5 档难度直接展示并高亮 -->
+    <div class="top-diff-bar" role="group" aria-label="难度选择">
+      <button class="top-diff-btn" data-diff="easy">入门</button>
+      <button class="top-diff-btn" data-diff="normal">标准</button>
+      <button class="top-diff-btn" data-diff="hard">困难</button>
+      <button class="top-diff-btn" data-diff="master">大师</button>
+      <button class="top-diff-btn" data-diff="grandmaster">宗师</button>
     </div>
 
     <div class="topbar-center">
@@ -941,7 +1031,7 @@
     </div>
 
     <div class="topbar-right">
-      <button id="btn-stats" class="icon-btn hide-xs" title="最佳成绩">
+      <button id="btn-stats" class="icon-btn" title="最佳成绩">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5 H6"/><path d="M18 4h1.5a2.5 2.5 0 0 1 0 5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
         </svg>
@@ -965,19 +1055,19 @@
         </svg>
       </button>
 
-      <button id="btn-reset-view" class="icon-btn hide-xs" title="居中重置视角">
+      <!-- 全屏（沉浸）模式 -->
+      <button id="btn-fullscreen" class="icon-btn" title="全屏游玩（隐藏按钮，快捷键 F）">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
         </svg>
       </button>
 
       <button id="btn-settings" class="icon-btn" title="外观、难度与数据设置">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.510V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
       </button>
 
-      <!-- 黑暗模式切换按钮（固定最右上角） -->
       <button id="btn-theme" class="icon-btn theme-btn" title="切换浅色/深色模式">
         <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
@@ -994,18 +1084,28 @@
     <canvas id="game-canvas"></canvas>
   </main>
 
-  <!-- 左上角状态提示 -->
+  <!-- 左上角状态提示（全屏时额外显示关卡/生命/计时极简信息） -->
   <div class="hud-floating-left">
     <div class="status-chip">
       <span class="pulse-dot"></span>
-      <span>剩余箭头：<strong id="hud-remaining">0</strong></span>
-      <span style="color:var(--text-muted);">·</span>
-      <span id="hud-grid-dim" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">5×5</span>
+      <span id="hud-mini-level" class="imm-only imm-level">第 1 关</span>
+      <span>剩余：<strong id="hud-remaining">0</strong></span>
+      <span id="hud-mini-hearts" class="imm-only imm-hearts">∞</span>
+      <span id="hud-mini-timer" class="imm-only imm-timer is-empty"></span>
+      <span class="hide-imm" style="color:var(--text-muted);">·</span>
+      <span id="hud-grid-dim" class="hide-imm" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">5×5</span>
     </div>
     <div id="hud-gesture-hint" class="hint-subchip">1:1 拖拽平移 · 滚轮/双指缩放 · 点击移出贪吃蛇箭头</div>
   </div>
 
-  <!-- 右下角快捷缩放按钮 -->
+  <!-- 全屏模式下唯一的退出按钮 -->
+  <button id="btn-exit-immersive" class="immersive-exit" title="退出全屏（Esc / F）" aria-label="退出全屏">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+    </svg>
+  </button>
+
+  <!-- 右下角快捷缩放按钮（含居中重置视角，移动端同样可用） -->
   <div class="zoom-controls">
     <button id="btn-zoom-in" class="icon-btn" title="放大">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -1013,6 +1113,12 @@
     <div class="zoom-divider"></div>
     <button id="btn-zoom-out" class="icon-btn" title="缩小">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+    <div class="zoom-divider"></div>
+    <button id="btn-reset-view" class="icon-btn" title="居中并适配屏幕">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+      </svg>
     </button>
   </div>
 
@@ -1063,7 +1169,6 @@
       </div>
 
       <div class="settings-scroll">
-        <!-- 1. 全部 5 档难度展示并高亮 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <span>挑战难度档位</span>
@@ -1076,9 +1181,9 @@
             <button class="seg-btn diff-opt" data-diff="master">大师</button>
             <button class="seg-btn diff-opt" data-diff="grandmaster">宗师</button>
           </div>
+          <div class="switch-desc">每档难度的关卡进度与最佳成绩独立保存，切换难度不会互相影响。</div>
         </div>
 
-        <!-- 2. 棋盘轮廓选择 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <span>棋盘点阵轮廓</span>
@@ -1095,7 +1200,6 @@
           </div>
         </div>
 
-        <!-- 3. 点阵网格间距（完全独立于箭头粗细与头部大小） -->
         <div class="setting-block">
           <div class="setting-row-top">
             <label for="input-spacing">点阵网格间距（不影响粗细）</label>
@@ -1104,7 +1208,6 @@
           <input type="range" id="input-spacing" min="20" max="68" step="2" value="36" />
         </div>
 
-        <!-- 4. 箭头独立像素粗细 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <label for="input-thickness">箭头线条绝对粗细</label>
@@ -1113,7 +1216,6 @@
           <input type="range" id="input-thickness" min="2.5" max="11" step="0.5" value="4.5" />
         </div>
 
-        <!-- 5. 箭头三角形顶角锐角角度 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <label for="input-sharpness">箭头顶角锐角角度</label>
@@ -1122,7 +1224,6 @@
           <input type="range" id="input-sharpness" min="24" max="82" step="2" value="46" />
         </div>
 
-        <!-- 6. 箭头配色 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <span>箭头配色方案</span>
@@ -1144,7 +1245,6 @@
           </div>
         </div>
 
-        <!-- 7. 点阵底图颜色 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <span>底图点阵颜色</span>
@@ -1161,7 +1261,6 @@
           </div>
         </div>
 
-        <!-- 箭头离开速度：实时影响飞出动画 -->
         <div class="setting-block">
           <div class="setting-row-top">
             <label for="input-exit-speed">箭头离开速度</label>
@@ -1171,7 +1270,6 @@
           <div class="switch-desc">调节箭头成功消除后飞出棋盘的速度，范围 0.5×～2.0×。</div>
         </div>
 
-        <!-- 8. 开关项 -->
         <div class="switch-row">
           <div>
             <div style="font-size:13px;font-weight:600;">自由模式有限红心</div>
@@ -1194,11 +1292,10 @@
           </label>
         </div>
 
-        <!-- 9. 本地持久化数据一键清除 -->
         <div class="danger-zone">
           <div>
             <div class="danger-title">清除本地持久化数据</div>
-            <div class="danger-desc">清空所有关卡进度、最佳成绩与个性化设置</div>
+            <div class="danger-desc">清空全部难度的关卡进度、最佳成绩与个性化设置</div>
           </div>
           <button id="btn-clear-storage" class="btn-danger">一键清除</button>
         </div>
@@ -1211,7 +1308,7 @@
     </div>
   </div>
 
-  <!-- 成绩纪录弹窗 -->
+  <!-- 成绩纪录弹窗（按难度分别查看） -->
   <div id="modal-stats" class="modal-overlay">
     <div class="modal-card" style="max-width:380px;">
       <div class="modal-header">
@@ -1222,6 +1319,14 @@
         <button id="btn-close-stats" class="icon-btn" aria-label="关闭">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
+      </div>
+
+      <div class="seg-grid-5" style="margin-bottom:12px;">
+        <button class="seg-btn stats-diff-opt" data-diff="easy">入门</button>
+        <button class="seg-btn stats-diff-opt" data-diff="normal">标准</button>
+        <button class="seg-btn stats-diff-opt" data-diff="hard">困难</button>
+        <button class="seg-btn stats-diff-opt" data-diff="master">大师</button>
+        <button class="seg-btn stats-diff-opt" data-diff="grandmaster">宗师</button>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -1278,23 +1383,24 @@
     /**
      * ============================================================================
      * 《挪箭头》高密度点阵贪吃蛇解谜核心引擎
-     * 升级亮点：
-     * 1. 五档难度（入门 / 标准 / 困难 / 大师 / 宗师）：宗师单边高达 32~46 格、
-     *    上千点阵节点与长达 8~30 格的多折线蛇形长箭头，快速空间哈希与 O(1) 网格
-     *    碰撞检测确保 50ms 内秒级生成 100% 可解超大规模关卡。
-     * 2. 走过的全部路径点阵波纹动效：箭头滑出时，不仅自身原本占据的节点，连同
-     *    沿头部方向飞出棋盘边界经过的每一个点阵都会依次触发呼吸缩放与色彩光晕。
-     * 3. 间距与粗细彻底解耦：点阵网格间距调整仅改变坐标间距，箭头绝对像素粗细、
-     *    三角形头部绝对尺寸与点阵圆点半径保持恒定。
-     * 4. 柔和中音钢琴旋律：按乐句依次演奏不同音符，并加入轻微厅堂混响。
-     * 5. 本地持久化数据一键二次确认清除。
+     * 本版改动：
+     * 1. 移动端顶栏改为两行网格布局，所有按钮与信息完整可见，并适配刘海屏安全区。
+     * 2. 五档难度的关卡进度与最佳成绩独立存储（自动迁移旧版存档）。
+     * 3. 新增全屏沉浸模式：隐藏全部按钮，仅保留棋盘、极简状态与退出按钮。
+     * 4. 自适应缩放重写：小棋盘按可用区域放大铺满，同时限制单格最大像素。
      * ============================================================================
      */
 
     // ============================================================================
     // 1. 本地持久化配置与五档难度定义
     // ============================================================================
-    const STORAGE_KEY = 'arrow_snake_escape_v3';
+    const STORAGE_KEY = 'arrow_snake_escape_v4';
+    const LEGACY_KEY_V3 = 'arrow_snake_escape_v3';
+    const MODES = ['free', 'stopwatch', 'countdown'];
+
+    const MIN_SCALE = 0.15;
+    const MAX_SCALE = 5;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
     const DIFFICULTIES = {
       easy: {
@@ -1373,12 +1479,12 @@
       return {
         darkMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches,
         difficulty: 'normal',
-        boardShape: 'auto',      // 'auto' | 'square' | 'diamond' | 'cross' | 'hex' | 'ring' | 'heart'
-        cellSpacing: 36,         // 点阵间距 (20 ~ 68 px)，完全独立于箭头粗细
-        arrowExitSpeed: 1.0,     // 箭头离开速度倍率 (0.5x ~ 2.0x)
-        arrowThickness: 4.5,     // 箭头线条绝对像素粗细 (2.5 ~ 11 px)
-        sharpness: 46,           // 三角形箭头顶角锐角角度 (24° ~ 82°)
-        arrowScheme: 'dopamine', // 'dopamine' | 'morandi' | 'single'
+        boardShape: 'auto',
+        cellSpacing: 36,
+        arrowExitSpeed: 1.0,
+        arrowThickness: 4.5,
+        sharpness: 46,
+        arrowScheme: 'dopamine',
         singleArrowColor: '#2563eb',
         dotColor: 'auto',
         freeModeHearts: false,
@@ -1387,9 +1493,9 @@
       };
     }
 
-    function getDefaultProgress() {
+    // 单个难度的独立进度
+    function makeDiffProgress() {
       return {
-        mode: 'free',
         levels: { free: 1, stopwatch: 1, countdown: 1 },
         bestRecords: {
           freeMaxLevel: 1,
@@ -1400,10 +1506,32 @@
       };
     }
 
+    function normalizeDiffProgress(p) {
+      const d = makeDiffProgress();
+      if (!p || typeof p !== 'object') return d;
+      return {
+        levels: { ...d.levels, ...(p.levels || {}) },
+        bestRecords: { ...d.bestRecords, ...(p.bestRecords || {}) },
+      };
+    }
+
+    function getDefaultProgress() {
+      const byDiff = {};
+      Object.keys(DIFFICULTIES).forEach(k => { byDiff[k] = makeDiffProgress(); });
+      return { mode: 'free', byDiff };
+    }
+
     let state = {
       settings: getDefaultSettings(),
       progress: getDefaultProgress(),
     };
+
+    // 取得某难度（默认当前难度）的独立进度
+    function getDiffProgress(diff) {
+      const key = diff || state.settings.difficulty;
+      if (!state.progress.byDiff[key]) state.progress.byDiff[key] = makeDiffProgress();
+      return state.progress.byDiff[key];
+    }
 
     function loadState() {
       try {
@@ -1411,15 +1539,35 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed.settings) state.settings = { ...getDefaultSettings(), ...parsed.settings };
+          const progress = getDefaultProgress();
           if (parsed.progress) {
-            state.progress = {
-              ...getDefaultProgress(),
-              ...parsed.progress,
-              levels: { ...getDefaultProgress().levels, ...(parsed.progress.levels || {}) },
-              bestRecords: { ...getDefaultProgress().bestRecords, ...(parsed.progress.bestRecords || {}) },
-            };
+            if (MODES.includes(parsed.progress.mode)) progress.mode = parsed.progress.mode;
+            const src = parsed.progress.byDiff || {};
+            Object.keys(DIFFICULTIES).forEach(k => {
+              progress.byDiff[k] = normalizeDiffProgress(src[k]);
+            });
+          }
+          state.progress = progress;
+        } else {
+          // 从 v3 旧存档迁移：旧进度归入旧存档当时所选的难度
+          const legacy = localStorage.getItem(LEGACY_KEY_V3);
+          if (legacy) {
+            const parsed = JSON.parse(legacy);
+            if (parsed.settings) state.settings = { ...getDefaultSettings(), ...parsed.settings };
+            const progress = getDefaultProgress();
+            if (parsed.progress) {
+              if (MODES.includes(parsed.progress.mode)) progress.mode = parsed.progress.mode;
+              const target = DIFFICULTIES[state.settings.difficulty] ? state.settings.difficulty : 'normal';
+              progress.byDiff[target] = normalizeDiffProgress({
+                levels: parsed.progress.levels,
+                bestRecords: parsed.progress.bestRecords,
+              });
+            }
+            state.progress = progress;
+            saveState();
           }
         }
+        if (!DIFFICULTIES[state.settings.difficulty]) state.settings.difficulty = 'normal';
       } catch (e) {
         console.warn('读取本地存档失败:', e);
       }
@@ -1436,6 +1584,7 @@
     function clearAllLocalData() {
       try {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LEGACY_KEY_V3);
         localStorage.removeItem('arrow_snake_escape_v2');
         localStorage.removeItem('arrow_escape_v1');
       } catch (e) {
@@ -1447,7 +1596,7 @@
     }
 
 // ============================================================================
-// 2. 柔和钢琴旋律音色合成器 (Web Audio API) 
+// 2. 柔和钢琴旋律音色合成器 (Web Audio API)
 // ============================================================================
 const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -1511,7 +1660,6 @@ class PianoSoundFX {
   }
 
   static async fromURL(url) {
-    // credentials 必须与 <link crossorigin> 一致，否则预加载缓存不命中
     const r = await fetch(url, { cache: 'no-cache', credentials: 'same-origin' });
     if (!r.ok) throw new Error('加载配置失败: HTTP ' + r.status);
     return PianoSoundFX.fromJSON(await r.json());
@@ -1691,10 +1839,10 @@ class PianoSoundFX {
   setReverb(v) { this.config.audio.reverb = v; if (this.ctx) this._applyBusGains(); }
 }
 
-// ---- 初始化：先放一个空实现，避免任何调用方出现 null ----
+// 空实现占位（补充 playPianoNote，避免配置加载失败时开启音效报错）
 const NOOP_SOUND = {
   selectNewMelody() {}, playMelodyStep() {}, playCameraSoftKey() {},
-  playBump() {}, playWin() {}, playLose() {},
+  playBump() {}, playWin() {}, playLose() {}, playPianoNote() {},
   setVolume() {}, setReverb() {}, unlock() {},
 };
 
@@ -1704,12 +1852,11 @@ let soundReady = false;
 (async () => {
   try {
     const real = await PianoSoundFX.fromURL('./piano-config.json');
-    sound = real;           // 原子替换，后续调用直接走真实实例
+    sound = real;
     soundReady = true;
     console.log('音频配置已加载');
   } catch (err) {
     console.warn('音频配置加载失败，音效将静音：', err);
-    // sound 保持 NOOP_SOUND，所有调用安全无副作用
   }
 })();
 
@@ -1725,7 +1872,6 @@ let soundReady = false;
       { id: 'heart',   name: '心形' },
     ];
 
-    // 整型编码 (r << 10) | c，支持高达 1024x1024 网格的零 GC 高速查找
     const encodeCell = (r, c) => (r << 10) | c;
 
     function generateBoardShape(level, diffCfg) {
@@ -1737,7 +1883,6 @@ let soundReady = false;
       if (state.settings.boardShape && state.settings.boardShape !== 'auto') {
         shapeObj = BOARD_SHAPES.find(s => s.id === state.settings.boardShape) || BOARD_SHAPES[0];
       } else {
-        // 宗师难度默认优先展示最具视觉震撼的高密度方形迷宫，也随关卡轮换异形
         if (diffCfg.id === 'grandmaster' && level % 3 !== 0) {
           shapeObj = BOARD_SHAPES[0];
         } else {
@@ -1809,7 +1954,7 @@ let soundReady = false;
     }
 
     // ============================================================================
-    // 4. 高性能超大规模（高达 46×46 / 1500+ 格点）100% 可解贪吃蛇生成器
+    // 4. 高性能超大规模 100% 可解贪吃蛇生成器
     // ============================================================================
     const DIRS = [
       { dr: -1, dc: 0 },
@@ -1818,9 +1963,6 @@ let soundReady = false;
       { dr: 0,  dc: 1 },
     ];
 
-    /**
-     * 生成一条从起点出发、包含多次 90° 直角拐弯的超长自回避蛇形路径
-     */
     function buildRandomSnakePath(startCell, targetLen, turnProb, validSet, occupiedMap) {
       const path = [startCell];
       const visited = new Set([startCell.code]);
@@ -1830,7 +1972,6 @@ let soundReady = false;
         const cur = path[path.length - 1];
         const wantTurn = Math.random() < turnProb;
 
-        // 收集非 180° 掉头的三个候选方向
         const ortho = [];
         for (let i = 0; i < 4; i++) {
           const d = DIRS[i];
@@ -1873,9 +2014,6 @@ let soundReady = false;
       };
     }
 
-    /**
-     * 检查单条蛇形箭头沿头部射线至边界是否无阻挡（使用整型编码 Map，极速无 GC）
-     */
     function canSnakeArrowEscape(arrow, gridMap, rows, cols) {
       const head = arrow.cells[arrow.cells.length - 1];
       let r = head.r + arrow.dr;
@@ -1909,9 +2047,6 @@ let soundReady = false;
       return { steps: -1, blockerR: -1, blockerC: -1 };
     }
 
-    /**
-     * 高性能拓扑无环剥离校验（基于队列与整型哈希表，46×46 规模仅需 < 1ms）
-     */
     function isLevelSolvableFast(arrows, rows, cols) {
       const total = arrows.length;
       const grid = new Map();
@@ -1945,22 +2080,17 @@ let soundReady = false;
       return remainingCount === 0;
     }
 
-    /**
-     * 针对大规模棋盘优化的关卡生成器：
-     * - 采用增量插入 + 批次拓扑验证策略，在保证 100% 可解的同时将生成耗时控制在 50ms 以内
-     */
     function generateSolvableSnakeLevel(level) {
       const diffCfg = DIFFICULTIES[state.settings.difficulty] || DIFFICULTIES.normal;
       const board = generateBoardShape(level, diffCfg);
 
-      const occupied = new Map(); // code -> arrowId
+      const occupied = new Map();
       const arrows = [];
 
       const levelRatio = Math.min(1, (level - 1) / 10);
       const targetFill = diffCfg.baseFill + (diffCfg.maxFill - diffCfg.baseFill) * levelRatio;
       const targetCellCount = Math.floor(board.cellsList.length * targetFill);
 
-      // 大规模棋盘适当提高每轮扫描次数以填满拐角空隙，复刻参考图的极致高密度迷宫美感
       const passes = board.rows >= 22 ? 6 : 4;
       let nextId = 1;
 
@@ -2036,7 +2166,7 @@ let soundReady = false;
     }
 
     // ============================================================================
-    // 5. 折线路径采样与贪吃蛇滑动几何引擎
+    // 5. 折线路径采样
     // ============================================================================
     function slicePolylineByDistance(points, startDist, endDist) {
       if (points.length < 2 || endDist <= startDist) return [];
@@ -2096,17 +2226,18 @@ let soundReady = false;
     }
 
     // ============================================================================
-    // 6. 游戏主控制器与高帧率渲染管线
+    // 6. 游戏主控制器与渲染管线
     // ============================================================================
     class SnakeArrowGame {
       constructor() {
         this.canvas = document.getElementById('game-canvas');
         this.ctx = this.canvas.getContext('2d');
 
-        // 1:1 屏幕像素跟手的视口平移与缩放参数
         this.panX = 0;
         this.panY = 0;
         this.scale = 1;
+        this.viewW = 0;
+        this.viewH = 0;
 
         this.pointers = new Map();
         this.isPanning = false;
@@ -2122,7 +2253,7 @@ let soundReady = false;
         this.ripples = [];
         this.particles = [];
         this.blockerHighlights = [];
-        this.dotPulses = new Map(); // cellCode -> { t, duration, color }
+        this.dotPulses = new Map();
         this.maxHearts = 3;
         this.hearts = 3;
         this.combo = 0;
@@ -2141,12 +2272,13 @@ let soundReady = false;
         requestAnimationFrame((t) => this.loop(t));
       }
 
+      // 当前难度 + 当前模式的独立关卡号
       getModeLevel() {
-        return state.progress.levels[state.progress.mode] || 1;
+        return getDiffProgress().levels[state.progress.mode] || 1;
       }
 
       setModeLevel(lvl) {
-        state.progress.levels[state.progress.mode] = lvl;
+        getDiffProgress().levels[state.progress.mode] = lvl;
         saveState();
       }
 
@@ -2214,25 +2346,36 @@ let soundReady = false;
         showToast('已重置本关');
       }
 
+      /**
+       * 自适应缩放：按实际可用区域（扣除悬浮 HUD 与底栏）铺满，
+       * 小棋盘会被放大，同时限制单格屏幕像素上限避免过度放大。
+       */
       fitBoardToViewport() {
         if (!this.levelData) return;
         const rect = this.canvas.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+
         const spacing = state.settings.cellSpacing;
         const { rows, cols } = this.levelData.board;
-
         const boardW = cols * spacing;
         const boardH = rows * spacing;
-        const marginX = rect.width < 640 ? 48 : 130;
-        const marginY = rect.height < 640 ? 155 : 185;
 
-        const idealScale = Math.max(
-          0.25,
-          Math.min(1.6, Math.min((rect.width - marginX) / boardW, (rect.height - marginY) / boardH))
-        );
+        const immersive = document.body.classList.contains('immersive');
+        const narrow = rect.width < 640;
+        const sideReserve = immersive ? 10 : (narrow ? 12 : 76);
+        const topReserve = immersive ? 60 : (narrow ? 54 : 58);
+        const bottomReserve = immersive ? 14 : (narrow ? 82 : 96);
 
-        this.scale = idealScale;
+        const availW = Math.max(80, rect.width - sideReserve * 2);
+        const availH = Math.max(80, rect.height - topReserve - bottomReserve);
+
+        const fitScale = Math.min(availW / boardW, availH / boardH);
+        const maxCellPx = narrow ? 96 : 128;
+        const scale = clamp(Math.min(fitScale, maxCellPx / spacing), MIN_SCALE, MAX_SCALE);
+
+        this.scale = scale;
         this.panX = rect.width / 2;
-        this.panY = rect.height / 2 - 4;
+        this.panY = topReserve + availH / 2;
       }
 
       screenToLocal(sx, sy) {
@@ -2251,9 +2394,6 @@ let soundReady = false;
         };
       }
 
-      /**
-       * O(1) 网格邻域加速命中检测（兼顾超大 46×46 棋盘瞬时响应）
-       */
       hitTestArrow(sx, sy) {
         if (!this.levelData || this.status !== 'playing') return null;
         const local = this.screenToLocal(sx, sy);
@@ -2299,9 +2439,6 @@ let soundReady = false;
             bodyLength += Math.hypot(basePoints[i + 1].x - basePoints[i].x, basePoints[i + 1].y - basePoints[i].y);
           }
 
-          // 构建按实际运动距离排序的点阵尾迹：
-          // 1) 自身路径点由箭头尾端依次扫过，距离从蛇尾起点累计；
-          // 2) 出口射线点由箭头头部扫过，因此必须加上整段 bodyLength。
           const trailNodes = [];
           let accNodeDist = 0;
           for (let i = 0; i < arrow.cells.length; i++) {
@@ -2317,7 +2454,6 @@ let soundReady = false;
             });
           }
 
-          // 头部从蛇尾起点计的路径距离为 bodyLength，不能只用射线步数。
           const headCell = arrow.cells[arrow.cells.length - 1];
           let er = headCell.r + arrow.dr;
           let ec = headCell.c + arrow.dc;
@@ -2336,7 +2472,6 @@ let soundReady = false;
           }
           trailNodes.sort((a, b) => a.triggerDist - b.triggerDist);
 
-          // 第一个尾端点立即响应；后续点阵在箭头真实扫过时立即触发，恢复原先的尾迹速度。
           let nextTrailIndex = 0;
           if (trailNodes.length > 0) {
             this.dotPulses.set(trailNodes[0].code, {
@@ -2460,23 +2595,16 @@ let soundReady = false;
         const mode = state.progress.mode;
         const lvl = this.levelData.level;
         const nextLvl = lvl + 1;
+        const rec = getDiffProgress().bestRecords; // 当前难度独立纪录
 
         if (mode === 'free') {
-          if (nextLvl > state.progress.bestRecords.freeMaxLevel) {
-            state.progress.bestRecords.freeMaxLevel = nextLvl;
-          }
+          if (nextLvl > rec.freeMaxLevel) rec.freeMaxLevel = nextLvl;
         } else if (mode === 'stopwatch') {
-          if (nextLvl > state.progress.bestRecords.stopwatchMaxLevel) {
-            state.progress.bestRecords.stopwatchMaxLevel = nextLvl;
-          }
-          const prev = state.progress.bestRecords.stopwatchFastestSec;
-          if (prev === null || this.elapsedSec < prev) {
-            state.progress.bestRecords.stopwatchFastestSec = this.elapsedSec;
-          }
+          if (nextLvl > rec.stopwatchMaxLevel) rec.stopwatchMaxLevel = nextLvl;
+          const prev = rec.stopwatchFastestSec;
+          if (prev === null || this.elapsedSec < prev) rec.stopwatchFastestSec = this.elapsedSec;
         } else if (mode === 'countdown') {
-          if (nextLvl > state.progress.bestRecords.countdownMaxLevel) {
-            state.progress.bestRecords.countdownMaxLevel = nextLvl;
-          }
+          if (nextLvl > rec.countdownMaxLevel) rec.countdownMaxLevel = nextLvl;
         }
 
         this.setModeLevel(nextLvl);
@@ -2530,45 +2658,53 @@ let soundReady = false;
 
       updateHUD(shakeHeart = false) {
         if (!this.levelData) return;
+        const diffName = (DIFFICULTIES[state.settings.difficulty] || DIFFICULTIES.normal).name;
         document.getElementById('hud-level').textContent = `第 ${this.levelData.level} 关`;
+        document.getElementById('hud-mini-level').textContent = `${diffName} · 第 ${this.levelData.level} 关`;
         document.getElementById('hud-shape').textContent = this.levelData.board.shapeName;
         document.getElementById('hud-remaining').textContent = this.activeArrows.length;
         document.getElementById('hud-grid-dim').textContent =
           `${this.levelData.board.rows}×${this.levelData.board.cols} (${this.levelData.board.cellsList.length}点)`;
 
-        // 同步顶栏全平铺难度按钮高亮
         document.querySelectorAll('.top-diff-btn').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.diff === state.settings.difficulty);
         });
 
         const heartsEl = document.getElementById('hud-hearts');
+        const miniHearts = document.getElementById('hud-mini-hearts');
         const mode = state.progress.mode;
         const infinite = (mode === 'free' && !state.settings.freeModeHearts);
         if (infinite) {
           heartsEl.innerHTML = `<span style="font-size:12px;font-weight:700;color:var(--accent-rose);padding:0 4px;">∞ 心</span>`;
+          miniHearts.textContent = '♥ ∞';
         } else {
           let html = '';
           for (let i = 0; i < this.maxHearts; i++) {
             const active = i < this.hearts;
             const justLost = shakeHeart && i === this.hearts;
-            html += `<svg class="heart-svg ${active ? 'heart-active' : 'heart-lost'} ${justLost ? 'heart-shake' : ''}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+            html += `<svg class="heart-svg ${active ? 'heart-active' : 'heart-lost'} ${justLost ? 'heart-shake' : ''}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.280 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
           }
           heartsEl.innerHTML = html;
+          miniHearts.textContent = `♥ ${this.hearts}`;
         }
 
         const timerBox = document.getElementById('hud-timer');
         const timerTxt = document.getElementById('hud-timer-text');
+        const miniTimer = document.getElementById('hud-mini-timer');
         if (mode === 'free') {
           timerBox.classList.remove('visible');
+          miniTimer.textContent = '';
+          miniTimer.classList.add('is-empty');
         } else {
           timerBox.classList.add('visible');
           const sec = mode === 'stopwatch' ? this.elapsedSec : Math.max(0, Math.ceil(this.remainingSec));
-          timerTxt.textContent = formatTime(sec);
-          if (mode === 'countdown' && sec <= 5) {
-            timerBox.classList.add('danger');
-          } else {
-            timerBox.classList.remove('danger');
-          }
+          const txt = formatTime(sec);
+          timerTxt.textContent = txt;
+          miniTimer.textContent = txt;
+          miniTimer.classList.remove('is-empty');
+          const danger = mode === 'countdown' && sec <= 5;
+          timerBox.classList.toggle('danger', danger);
+          miniTimer.classList.toggle('danger', danger);
         }
       }
 
@@ -2576,7 +2712,12 @@ let soundReady = false;
       // 7. 严格 1:1 屏幕像素跟手交互事件
       // ========================================================================
       bindEvents() {
-        window.addEventListener('resize', () => this.resizeCanvas());
+        // 监听画布自身尺寸（顶栏折行、全屏切换、旋转屏幕都会触发）
+        if (window.ResizeObserver) {
+          new ResizeObserver(() => this.resizeCanvas()).observe(this.canvas);
+        } else {
+          window.addEventListener('resize', () => this.resizeCanvas());
+        }
 
         this.canvas.addEventListener('pointerdown', (e) => {
           this.canvas.setPointerCapture(e.pointerId);
@@ -2653,7 +2794,7 @@ let soundReady = false;
             if (this.lastPinchDist > 5) {
               const ratio = dist / this.lastPinchDist;
               const oldScale = this.scale;
-              const newScale = Math.max(0.2, Math.min(3.2, oldScale * ratio));
+              const newScale = clamp(oldScale * ratio, MIN_SCALE, MAX_SCALE);
               this.panX = center.x - (center.x - this.panX) * (newScale / oldScale);
               this.panY = center.y - (center.y - this.panY) * (newScale / oldScale);
               this.scale = newScale;
@@ -2698,20 +2839,32 @@ let soundReady = false;
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
           const factor = e.deltaY < 0 ? 1.12 : 0.89;
-          const oldScale = this.scale;
-          const newScale = Math.max(0.2, Math.min(3.2, oldScale * factor));
-          this.panX = mx - (mx - this.panX) * (newScale / oldScale);
-          this.panY = my - (my - this.panY) * (newScale / oldScale);
-          this.scale = newScale;
-          sound.playCameraSoftKey(this.scale);
+          this.zoomAt(mx, my, factor);
         }, { passive: false });
+      }
+
+      zoomAt(cx, cy, factor) {
+        const oldScale = this.scale;
+        const newScale = clamp(oldScale * factor, MIN_SCALE, MAX_SCALE);
+        this.panX = cx - (cx - this.panX) * (newScale / oldScale);
+        this.panY = cy - (cy - this.panY) * (newScale / oldScale);
+        this.scale = newScale;
+        sound.playCameraSoftKey(this.scale);
       }
 
       resizeCanvas() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const rect = this.canvas.getBoundingClientRect();
-        this.canvas.width = rect.width * dpr;
-        this.canvas.height = rect.height * dpr;
+        if (rect.width < 1 || rect.height < 1) return;
+        // 视口尺寸变化时保持棋盘相对位置居中
+        if (this.viewW > 0 && this.viewH > 0) {
+          this.panX += (rect.width - this.viewW) / 2;
+          this.panY += (rect.height - this.viewH) / 2;
+        }
+        this.viewW = rect.width;
+        this.viewH = rect.height;
+        this.canvas.width = Math.round(rect.width * dpr);
+        this.canvas.height = Math.round(rect.height * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
@@ -2768,14 +2921,12 @@ let soundReady = false;
           }
         }
 
-        // 更新逃脱箭头并沿全部经过的路径点阵（自身原占据点 + 飞出轨道掠过的全部点阵）激发波浪缩放
         for (let i = this.escapingArrows.length - 1; i >= 0; i--) {
           const ea = this.escapingArrows[i];
           ea.speed += ea.accel * dt;
           const exitSpeed = Math.max(0.5, Math.min(2.0, Number(state.settings.arrowExitSpeed) || 1.0));
           ea.travelDist += ea.speed * dt * exitSpeed;
 
-          // 按真实行程逐点触发，不再额外等待队列定时器；箭头加速时尾迹同步加快。
           while (ea.nextTrailIndex < ea.trailNodes.length &&
                  ea.travelDist >= ea.trailNodes[ea.nextTrailIndex].triggerDist) {
             const node = ea.trailNodes[ea.nextTrailIndex++];
@@ -2838,10 +2989,8 @@ let soundReady = false;
         ctx.translate(this.panX, this.panY);
         ctx.scale(this.scale, this.scale);
 
-        // 1. 绘制底图淡色点阵（含全路径经过点阵的动态大小变化波纹）
         this.renderDotGrid(ctx, isDark);
 
-        // 2. 绘制障碍碰撞闪烁光圈
         for (const bh of this.blockerHighlights) {
           ctx.save();
           ctx.beginPath();
@@ -2854,7 +3003,6 @@ let soundReady = false;
           ctx.restore();
         }
 
-        // 3. 绘制扩散波纹
         for (const rp of this.ripples) {
           ctx.save();
           ctx.beginPath();
@@ -2866,7 +3014,6 @@ let soundReady = false;
           ctx.restore();
         }
 
-        // 4. 绘制活跃贪吃蛇折线箭头
         const isLargeBoard = this.levelData.board.rows >= 22;
         for (let i = 0; i < this.activeArrows.length; i++) {
           const arr = this.activeArrows[i];
@@ -2914,7 +3061,6 @@ let soundReady = false;
           }
         }
 
-        // 5. 绘制正在沿折线逃脱的贪吃蛇箭头
         for (let i = 0; i < this.escapingArrows.length; i++) {
           const ea = this.escapingArrows[i];
           const slicePts = slicePolylineByDistance(
@@ -2939,7 +3085,6 @@ let soundReady = false;
           }
         }
 
-        // 6. 绘制通关彩纸粒子
         for (const pt of this.particles) {
           ctx.save();
           ctx.translate(pt.x, pt.y);
@@ -2953,11 +3098,6 @@ let soundReady = false;
         ctx.restore();
       }
 
-      /**
-       * 绘制底图点阵：
-       * - 基础圆点半径恒定为 2.6px，不受点阵网格间距改变影响
-       * - 箭头尾端扫过的点阵按队列依次柔和放大、泛起色彩光晕，再平滑恢复
-       */
       renderDotGrid(ctx, isDark) {
         const { cellsList } = this.levelData.board;
         const customDot = state.settings.dotColor;
@@ -2965,9 +3105,8 @@ let soundReady = false;
           ? (isDark ? 'rgba(148, 163, 184, 0.25)' : 'rgba(100, 116, 139, 0.25)')
           : hexToRgba(customDot, isDark ? 0.38 : 0.34);
 
-        const baseRadius = 2.6; // 恒定基础圆点半径，独立于间距
+        const baseRadius = 2.6;
 
-        // 批量绘制未触发波纹的静态圆点（单次 path 极大提升 1500+ 点阵渲染帧率）
         ctx.fillStyle = dotFill;
         ctx.beginPath();
         for (let i = 0; i < cellsList.length; i++) {
@@ -2979,7 +3118,6 @@ let soundReady = false;
         }
         ctx.fill();
 
-        // 单独绘制正在经历路径波浪动态大小变化的点阵
         if (this.dotPulses.size > 0) {
           for (let i = 0; i < cellsList.length; i++) {
             const cell = cellsList[i];
@@ -2988,7 +3126,6 @@ let soundReady = false;
 
             const pos = this.gridToLocal(cell.r, cell.c);
             const p = pulse.t;
-            // 单峰阻尼曲线：只放大一次并逐渐回落，不再产生二次反弹或缩小闪烁。
             const envelope = Math.sin(Math.PI * p) * Math.exp(-1.8 * p);
             const scaleMult = 1 + 2.0 * envelope;
             const glowAlpha = Math.max(0, (1 - p) * Math.exp(-1.1 * p));
@@ -3018,17 +3155,11 @@ let soundReady = false;
         }
       }
 
-      /**
-       * 绘制任意折线贪吃蛇箭头：
-       * - 线条粗细、三角形头部尺寸完全由独立的 `arrowThickness`（绝对像素值）与 `sharpness`（顶角锐角角度）决定，
-       *   调节点阵网格间距不会导致箭头变粗或变细。
-       */
       renderSnakeArrowPolyline(ctx, pts, opts) {
         const { color, isHovered, isHinted, headScale = 1, alpha = 1, isDark, enableShadow = true } = opts;
         const apexAngleDeg = Math.max(20, Math.min(88, Number(state.settings.sharpness) || 46));
         const halfAngleRad = (apexAngleDeg * Math.PI / 180) / 2;
 
-        // 绝对像素粗细，完全解耦于 cellSpacing
         const baseStroke = Math.max(2.5, Number(state.settings.arrowThickness) || 4.5);
         const strokeWidth = isHovered ? baseStroke * 1.12 : baseStroke;
 
@@ -3044,7 +3175,6 @@ let soundReady = false;
         const perpX = -dirY;
         const perpY = dirX;
 
-        // 依据顶角锐角角度与绝对线条粗细计算标准等腰三角形尺寸（独立于点阵间距）
         const angleNorm = (apexAngleDeg - 24) / (82 - 24);
         const headHeight = (strokeWidth * (2.65 - angleNorm * 0.65)) * headScale;
         const halfBase = Math.max(
@@ -3165,7 +3295,9 @@ let soundReady = false;
       void btn.offsetWidth;
       btn.classList.add('lock-shake');
       if (!lockNoticeTimer) {
-        showToast('视角已锁定，点击右上角锁头解锁');
+        showToast(document.body.classList.contains('immersive')
+          ? '视角已锁定，退出全屏后可解锁'
+          : '视角已锁定，点击右上角锁头解锁');
         lockNoticeTimer = setTimeout(() => { lockNoticeTimer = null; }, 1600);
       }
     }
@@ -3193,7 +3325,6 @@ let soundReady = false;
       const s = state.settings;
       const diffObj = DIFFICULTIES[s.difficulty] || DIFFICULTIES.normal;
 
-      // 全部 5 档难度高亮同步
       document.getElementById('set-diff-desc').textContent = diffObj.desc;
       document.querySelectorAll('.diff-opt').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.diff === s.difficulty);
@@ -3202,7 +3333,6 @@ let soundReady = false;
         btn.classList.toggle('active', btn.dataset.diff === s.difficulty);
       });
 
-      // 棋盘轮廓高亮同步
       const shapeMap = {
         auto: '随关卡轮换', square: '方形迷宫', diamond: '菱形',
         cross: '十字形', hex: '六边形', ring: '回字环', heart: '心形'
@@ -3212,28 +3342,23 @@ let soundReady = false;
         btn.classList.toggle('active', btn.dataset.shape === s.boardShape);
       });
 
-      // 点阵网格间距
       document.getElementById('input-spacing').value = s.cellSpacing;
       document.getElementById('val-spacing').textContent = `${s.cellSpacing} px`;
 
-      // 箭头离开速度
       const exitSpeed = Math.max(0.5, Math.min(2.0, Number(s.arrowExitSpeed) || 1.0));
       document.getElementById('input-exit-speed').value = exitSpeed;
       const exitSpeedLabel = exitSpeed < 0.9 ? '（慢速）' : (exitSpeed > 1.1 ? '（快速）' : '（标准）');
       document.getElementById('val-exit-speed').textContent = `${exitSpeed.toFixed(1)}×${exitSpeedLabel}`;
 
-      // 箭头线条绝对粗细
       const thick = Number(s.arrowThickness) || 4.5;
       document.getElementById('input-thickness').value = thick;
       document.getElementById('val-thickness').textContent = `${thick.toFixed(1)} px`;
 
-      // 三角形顶角锐角角度
       const deg = Number(s.sharpness) || 46;
       document.getElementById('input-sharpness').value = deg;
       const sharpLabel = deg <= 34 ? '极锐长三角' : (deg >= 66 ? '宽钝三角' : '标准锐角');
       document.getElementById('val-sharpness').textContent = `${deg}° (${sharpLabel})`;
 
-      // 箭头配色
       const schemeNames = { dopamine: '多巴胺', morandi: '莫兰迪', single: '纯粹单色' };
       document.getElementById('val-arrow-scheme').textContent = schemeNames[s.arrowScheme] || '';
       document.querySelectorAll('.scheme-opt').forEach(btn => {
@@ -3244,7 +3369,6 @@ let soundReady = false;
       });
       document.getElementById('input-arrow-color').value = s.singleArrowColor;
 
-      // 点阵颜色
       document.getElementById('val-dot-color').textContent = s.dotColor === 'auto' ? '跟随主题' : s.dotColor.toUpperCase();
       document.querySelectorAll('.dot-opt').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.dot === s.dotColor);
@@ -3265,6 +3389,19 @@ let soundReady = false;
       });
     }
 
+    // 按难度渲染成绩卡片
+    function renderStats(diffKey) {
+      const r = getDiffProgress(diffKey).bestRecords;
+      document.querySelectorAll('.stats-diff-opt').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.diff === diffKey);
+      });
+      document.getElementById('stat-free').textContent = `第 ${r.freeMaxLevel} 关`;
+      document.getElementById('stat-stopwatch').textContent = `第 ${r.stopwatchMaxLevel} 关`;
+      document.getElementById('stat-stopwatch-fast').textContent =
+        r.stopwatchFastestSec !== null ? `单关最快：${formatTime(r.stopwatchFastestSec)}` : '单关最快：--:--';
+      document.getElementById('stat-countdown').textContent = `第 ${r.countdownMaxLevel} 关`;
+    }
+
     function showResultModal(info) {
       const modal = document.getElementById('modal-result');
       const badge = document.getElementById('res-badge');
@@ -3275,12 +3412,13 @@ let soundReady = false;
       const metrics = document.getElementById('res-metrics');
       const btnPri = document.getElementById('btn-res-primary');
       const btnSec = document.getElementById('btn-res-secondary');
+      const diffName = (DIFFICULTIES[state.settings.difficulty] || DIFFICULTIES.normal).name;
 
       if (info.won) {
         badge.classList.remove('lose');
         iconWin.style.display = 'block';
         iconLose.style.display = 'none';
-        title.textContent = `第 ${info.level} 关清空！`;
+        title.textContent = `${diffName} · 第 ${info.level} 关清空！`;
         sub.textContent = '所有贪吃蛇箭头均已顺利逃脱';
 
         let mHtml = `<span>剩余红心：${info.hearts}</span>`;
@@ -3300,7 +3438,7 @@ let soundReady = false;
         iconLose.style.display = 'block';
         title.textContent = '挑战失败';
         sub.textContent = info.reason || '注意观察箭头朝向与遮挡顺序';
-        metrics.innerHTML = `<span>当前关卡：第 ${info.level} 关</span>`;
+        metrics.innerHTML = `<span>${diffName} · 第 ${info.level} 关</span>`;
 
         btnSec.textContent = '换一关';
         btnPri.textContent = '重新挑战';
@@ -3313,6 +3451,58 @@ let soundReady = false;
 
     function hideResultModal() {
       document.getElementById('modal-result').classList.remove('open');
+    }
+
+    // ============================================================================
+    // 全屏沉浸模式（系统全屏 + 隐藏全部按钮；不支持系统全屏的浏览器仍隐藏按钮）
+    // ============================================================================
+    function getNativeFsElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    let usingNativeFs = false;
+
+    function refitAfterLayout(game) {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        game.resizeCanvas();
+        game.fitBoardToViewport();
+      }));
+    }
+
+    function enterImmersive(game) {
+      if (document.body.classList.contains('immersive')) return;
+      document.body.classList.add('immersive');
+      refitAfterLayout(game);
+
+      const el = document.documentElement;
+      try {
+        if (el.requestFullscreen) {
+          const p = el.requestFullscreen({ navigationUI: 'hide' });
+          usingNativeFs = true;
+          if (p && p.catch) p.catch(() => { usingNativeFs = false; });
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+          usingNativeFs = true;
+        } else {
+          usingNativeFs = false;
+          showToast('已隐藏按钮，点击右上角退出');
+        }
+      } catch (e) {
+        usingNativeFs = false;
+      }
+    }
+
+    function exitImmersive(game) {
+      if (!document.body.classList.contains('immersive')) return;
+      document.body.classList.remove('immersive');
+      if (getNativeFsElement()) {
+        try {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (e) {}
+      }
+      usingNativeFs = false;
+      refitAfterLayout(game);
     }
 
     // ============================================================================
@@ -3329,31 +3519,27 @@ let soundReady = false;
 
       const game = new SnakeArrowGame();
 
-      // 切换难度的统一方法
+      // 切换难度：自动载入该难度自己的关卡进度
       const switchDifficulty = (diffKey) => {
         if (!DIFFICULTIES[diffKey] || diffKey === state.settings.difficulty) return;
         state.settings.difficulty = diffKey;
-        // 切换到宗师超大规模时，若当前间距过大，自动调整至更舒展的紧凑间距，也可随时手动再调
         if (diffKey === 'grandmaster' && state.settings.cellSpacing > 32) {
           state.settings.cellSpacing = 26;
         }
         saveState();
         syncSettingsUI();
-        showToast(`已切换至「${DIFFICULTIES[diffKey].name}」难度`);
-        game.startLevel(game.getModeLevel(), true);
+        const lvl = game.getModeLevel();
+        showToast(`已切换至「${DIFFICULTIES[diffKey].name}」· 第 ${lvl} 关`);
+        game.startLevel(lvl, true);
       };
 
-      // 顶栏全部平铺难度按钮点击事件
       document.querySelectorAll('.top-diff-btn').forEach(btn => {
         btn.addEventListener('click', () => switchDifficulty(btn.dataset.diff));
       });
-
-      // 设置面板难度按钮点击事件
       document.querySelectorAll('.diff-opt').forEach(btn => {
         btn.addEventListener('click', () => switchDifficulty(btn.dataset.diff));
       });
 
-      // 棋盘轮廓切换
       document.querySelectorAll('.shape-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           const sh = btn.dataset.shape;
@@ -3365,14 +3551,12 @@ let soundReady = false;
         });
       });
 
-      // 右上角黑暗模式切换
       document.getElementById('btn-theme').addEventListener('click', () => {
         state.settings.darkMode = !state.settings.darkMode;
         applyTheme();
         saveState();
       });
 
-      // 顶栏钢琴音效快捷开关
       document.getElementById('btn-sound-toggle').addEventListener('click', () => {
         state.settings.soundEnabled = !state.settings.soundEnabled;
         saveState();
@@ -3385,7 +3569,6 @@ let soundReady = false;
         }
       });
 
-      // 顶栏视角锁定/解锁切换
       document.getElementById('btn-lock-view').addEventListener('click', () => {
         state.settings.viewLocked = !state.settings.viewLocked;
         saveState();
@@ -3393,7 +3576,37 @@ let soundReady = false;
         showToast(state.settings.viewLocked ? '已锁定棋盘移动与缩放' : '已解锁棋盘移动与缩放');
       });
 
-      // 重置视角与缩放按钮
+      // 全屏
+      document.getElementById('btn-fullscreen').addEventListener('click', () => enterImmersive(game));
+      document.getElementById('btn-exit-immersive').addEventListener('click', () => exitImmersive(game));
+
+      const onNativeFsChange = () => {
+        if (getNativeFsElement()) {
+          refitAfterLayout(game);
+        } else if (usingNativeFs && document.body.classList.contains('immersive')) {
+          // 用户通过 Esc / 系统手势退出了系统全屏，同步恢复按钮
+          usingNativeFs = false;
+          document.body.classList.remove('immersive');
+          refitAfterLayout(game);
+        }
+      };
+      document.addEventListener('fullscreenchange', onNativeFsChange);
+      document.addEventListener('webkitfullscreenchange', onNativeFsChange);
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (document.querySelector('.modal-overlay.open')) return;
+        if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          if (document.body.classList.contains('immersive')) exitImmersive(game);
+          else enterImmersive(game);
+        } else if (e.key === 'Escape' && document.body.classList.contains('immersive') && !getNativeFsElement()) {
+          exitImmersive(game);
+        }
+      });
+
+      // 居中 / 缩放
       document.getElementById('btn-reset-view').addEventListener('click', () => {
         if (state.settings.viewLocked) {
           triggerLockShakeFeedback();
@@ -3409,13 +3622,7 @@ let soundReady = false;
           return;
         }
         const rect = game.canvas.getBoundingClientRect();
-        const cx = rect.width / 2, cy = rect.height / 2;
-        const oldS = game.scale;
-        const newS = Math.min(3.2, oldS * 1.22);
-        game.panX = cx - (cx - game.panX) * (newS / oldS);
-        game.panY = cy - (cy - game.panY) * (newS / oldS);
-        game.scale = newS;
-        sound.playCameraSoftKey(game.scale);
+        game.zoomAt(rect.width / 2, rect.height / 2, 1.22);
       });
       document.getElementById('btn-zoom-out').addEventListener('click', () => {
         if (state.settings.viewLocked) {
@@ -3423,13 +3630,7 @@ let soundReady = false;
           return;
         }
         const rect = game.canvas.getBoundingClientRect();
-        const cx = rect.width / 2, cy = rect.height / 2;
-        const oldS = game.scale;
-        const newS = Math.max(0.2, oldS * 0.82);
-        game.panX = cx - (cx - game.panX) * (newS / oldS);
-        game.panY = cy - (cy - game.panY) * (newS / oldS);
-        game.scale = newS;
-        sound.playCameraSoftKey(game.scale);
+        game.zoomAt(rect.width / 2, rect.height / 2, 0.82);
       });
 
       // 模式切换
@@ -3446,7 +3647,6 @@ let soundReady = false;
         });
       });
 
-      // 提示、重玩、换新图
       document.getElementById('btn-hint').addEventListener('click', () => game.triggerHint());
       document.getElementById('btn-restart').addEventListener('click', () => game.restartLevel());
       document.getElementById('btn-new-map').addEventListener('click', () => {
@@ -3454,7 +3654,7 @@ let soundReady = false;
         showToast('已生成全新关卡布局');
       });
 
-      // 设置面板控制
+      // 设置面板
       const settingsModal = document.getElementById('modal-settings');
       const clearBtn = document.getElementById('btn-clear-storage');
       let clearConfirmTimer = null;
@@ -3479,42 +3679,41 @@ let soundReady = false;
       document.getElementById('btn-done-settings').addEventListener('click', closeSettings);
       settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettings(); });
 
-      // 点阵网格间距实时调节（完全独立于箭头粗细）
       document.getElementById('input-spacing').addEventListener('input', (e) => {
         state.settings.cellSpacing = parseInt(e.target.value, 10);
         saveState();
         syncSettingsUI();
       });
 
-      // 箭头离开速度实时调节（同样作用于正在飞出的箭头）
       document.getElementById('input-exit-speed').addEventListener('input', (e) => {
         state.settings.arrowExitSpeed = Math.max(0.5, Math.min(2.0, parseFloat(e.target.value) || 1.0));
         saveState();
         syncSettingsUI();
       });
 
-      // 箭头线条绝对粗细实时调节
       document.getElementById('input-thickness').addEventListener('input', (e) => {
         state.settings.arrowThickness = parseFloat(e.target.value);
         saveState();
         syncSettingsUI();
       });
 
-      // 箭头顶角锐角角度实时调节
       document.getElementById('input-sharpness').addEventListener('input', (e) => {
         state.settings.sharpness = parseInt(e.target.value, 10);
         saveState();
         syncSettingsUI();
       });
 
-      // 箭头配色切换
+      const recolor = () => {
+        applyColorsToArrows(game.activeArrows);
+        if (game.levelData) applyColorsToArrows(game.levelData.arrows);
+      };
+
       document.querySelectorAll('.scheme-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           state.settings.arrowScheme = btn.dataset.scheme;
           saveState();
           syncSettingsUI();
-          applyColorsToArrows(game.activeArrows);
-          if (game.levelData) applyColorsToArrows(game.levelData.arrows);
+          recolor();
         });
       });
 
@@ -3524,8 +3723,7 @@ let soundReady = false;
           state.settings.singleArrowColor = btn.dataset.color;
           saveState();
           syncSettingsUI();
-          applyColorsToArrows(game.activeArrows);
-          if (game.levelData) applyColorsToArrows(game.levelData.arrows);
+          recolor();
         });
       });
 
@@ -3534,11 +3732,9 @@ let soundReady = false;
         state.settings.singleArrowColor = e.target.value;
         saveState();
         syncSettingsUI();
-        applyColorsToArrows(game.activeArrows);
-        if (game.levelData) applyColorsToArrows(game.levelData.arrows);
+        recolor();
       });
 
-      // 点阵颜色
       document.querySelectorAll('.dot-opt').forEach(btn => {
         btn.addEventListener('click', () => {
           state.settings.dotColor = btn.dataset.dot;
@@ -3552,7 +3748,6 @@ let soundReady = false;
         syncSettingsUI();
       });
 
-      // 开关项
       document.getElementById('toggle-free-hearts').addEventListener('change', (e) => {
         state.settings.freeModeHearts = e.target.checked;
         saveState();
@@ -3564,7 +3759,6 @@ let soundReady = false;
         syncLockAndSoundUI();
       });
 
-      // 一键清除全部本地持久化数据（带二次点击确认防误触）
       clearBtn.addEventListener('click', () => {
         if (clearBtn.dataset.confirm !== '1') {
           clearBtn.dataset.confirm = '1';
@@ -3584,7 +3778,6 @@ let soundReady = false;
         }
       });
 
-      // 仅恢复外观默认
       document.getElementById('btn-reset-settings').addEventListener('click', () => {
         const keepDark = state.settings.darkMode;
         const keepLock = state.settings.viewLocked;
@@ -3596,30 +3789,27 @@ let soundReady = false;
         if (oldDiff !== state.settings.difficulty || oldShape !== state.settings.boardShape) {
           game.startLevel(game.getModeLevel(), true);
         } else {
-          applyColorsToArrows(game.activeArrows);
-          if (game.levelData) applyColorsToArrows(game.levelData.arrows);
+          recolor();
           game.updateHUD();
         }
         showToast('已恢复默认外观设置');
       });
 
-      // 成绩纪录弹窗
+      // 成绩纪录弹窗（可切换查看各难度）
       const statsModal = document.getElementById('modal-stats');
       document.getElementById('btn-stats').addEventListener('click', () => {
-        const r = state.progress.bestRecords;
-        document.getElementById('stat-free').textContent = `第 ${r.freeMaxLevel} 关`;
-        document.getElementById('stat-stopwatch').textContent = `第 ${r.stopwatchMaxLevel} 关`;
-        document.getElementById('stat-stopwatch-fast').textContent =
-          r.stopwatchFastestSec !== null ? `单关最快：${formatTime(r.stopwatchFastestSec)}` : '单关最快：--:--';
-        document.getElementById('stat-countdown').textContent = `第 ${r.countdownMaxLevel} 关`;
+        renderStats(state.settings.difficulty);
         statsModal.classList.add('open');
+      });
+      document.querySelectorAll('.stats-diff-opt').forEach(btn => {
+        btn.addEventListener('click', () => renderStats(btn.dataset.diff));
       });
       const closeStats = () => statsModal.classList.remove('open');
       document.getElementById('btn-close-stats').addEventListener('click', closeStats);
       document.getElementById('btn-close-stats-bottom').addEventListener('click', closeStats);
       statsModal.addEventListener('click', (e) => { if (e.target === statsModal) closeStats(); });
 
-      // 结算弹窗操作
+      // 结算弹窗
       document.getElementById('btn-res-primary').addEventListener('click', () => {
         const won = document.getElementById('modal-result').dataset.won === '1';
         if (won) {
