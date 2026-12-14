@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跳转中…</title>
+<link rel="icon" href="data:,">
+<script>
+/* 老地址兜底：GitHub Pages 找不到文件时会用这一页。
+   read.html?a=1 → index.html#/read?a=1；shelf.html?t=books → index.html#/books。
+   全站只剩 index.html 一个文档，其余都是路由视图（assets/views/*.js）。 */
+(function () {
+  var base = location.pathname.replace(/[^\/]*$/, '');   // 比如 /test/
+  var file = (location.pathname.match(/([^\/]*)\.html$/) || [])[1];
+  var qs = location.search || '';
+  var map = { read: 'read', group: 'group', edit: 'edit', bookedit: 'bookedit' };
+
+  if (file === 'shelf') {
+    var t = /t=books/.test(qs) ? 'books' : /t=loose/.test(qs) ? 'loose' : '';
+    location.replace(base + 'index.html' + (t ? '#/' + t : ''));
+    return;
+  }
+  if (map[file]) {
+    location.replace(base + 'index.html#/' + map[file] + qs);
+    return;
+  }
+  location.replace(base + 'index.html');
+})();
+</script>
+</head>
+<body></body>
+</html>

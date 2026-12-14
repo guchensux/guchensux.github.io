@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录</title>
+<link rel="icon" href="data:,">
+<script src="assets/theme.js"></script>
+<script src="assets/prefs.js"></script>
+<script src="assets/look.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="wrap narrow top-pad">
+  <div class="topbar">
+    <a class="btn btn-sm" href="index.html">← 返回</a>
+    <h1 class="page-title" id="page-title">登录</h1>
+  </div>
+
+  <div class="panel" style="padding:22px">
+    <div class="field" id="row-user">
+      <label>用户名</label>
+      <input type="text" id="f-user" placeholder="给自己起个名字" autocomplete="username">
+    </div>
+
+    <div class="field">
+      <label>密码</label>
+      <input type="password" id="f-pw" placeholder="至少 8 位" autocomplete="current-password">
+    </div>
+
+    <div class="field" id="row-pw2">
+      <label>再输一次密码</label>
+      <input type="password" id="f-pw2" placeholder="重复输入">
+    </div>
+
+    <div class="field" id="row-token">
+      <label>GitHub 令牌（只在这台设备上加密保存）</label>
+      <input type="password" id="f-token" placeholder="ghp_... / github_pat_...">
+      <div class="hint">建议 classic token 只勾 <code>gist</code>；或用 fine-grained token 只给 Gists 读写。别附加任何仓库权限。</div>
+    </div>
+
+    <div class="field" id="row-remember">
+      <label style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="f-remember" checked> 记住这台设备（下次打开免密）
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-submit">登录</button>
+      <a class="btn" id="btn-alt" href="#" style="display:none">忘记密码</a>
+    </div>
+
+    <div class="status-line" id="status"></div>
+  </div>
+
+  <div class="notice" style="margin-top:16px;font-size:13px">
+    <b id="mode-title">本机账号</b>
+    <div id="mode-desc" style="margin-top:4px;font-size:13.5px"></div>
+  </div>
+</div>
+
+<script src="assets/pq.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/kdf.js"></script>
+<script src="assets/crypto.js"></script>
+<script src="assets/auth.js"></script>
+<script src="assets/ui.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var hasAcc = false;
+  var next = UI.param('next') || 'index.html';
+
+  function setMode(registerMode) {
+    var showUser = registerMode || Auth.isWorker();
+    $('row-user').style.display = showUser ? '' : 'none';
+    $('row-pw2').style.display = registerMode ? '' : 'none';
+    $('row-token').style.display = registerMode ? '' : 'none';
+    $('btn-submit').textContent = registerMode ? '创建账号' : '登录';
+    $('page-title').textContent = registerMode ? '创建账号' : '登录';
+    $('btn-alt').style.display = (registerMode || Auth.isWorker()) ? 'none' : '';
+  }
+
+  function showLoggedIn() {
+    $('page-title').textContent = '已登录';
+    document.querySelector('.panel').innerHTML =
+      '<p style="margin-top:0">当前账号：<b>' + UI.esc(Auth.user() || '（未知）') + '</b></p>' +
+      '<p class="hint">进入编辑页不再需要令牌。</p>' +
+      '<div class="actions">' +
+        '<a class="btn btn-primary" href="index.html">回目录</a>' +
+        '<button class="btn" id="btn-chpw">修改密码</button>' +
+        '<button class="btn btn-danger" id="btn-logout">退出登录</button>' +
+      '</div>';
+    $('btn-logout').onclick = async function () {
+      await Auth.logout();
+      location.reload();
+    };
+    var chpw = document.getElementById('btn-chpw');
+    if (Auth.isWorker() || Auth.isConfig()) { chpw.style.display = 'none'; return; }
+    chpw.onclick = async function () {
+      var oldPw = await UI.ask('当前密码', { type: 'password' });
+      if (oldPw == null) return;
+      var np = await UI.ask('新密码（至少 8 位）', { type: 'password', desc: '只会重新加密这台设备上的令牌，不会影响文章。' });
+      if (np == null) return;
+      try {
+        await Auth.changePassword(oldPw, np);
+        UI.toast('密码已修改');
+      } catch (e) {
+        UI.toast(e.name === 'OperationError' ? '当前密码不正确' : (e.message || '修改失败'), 'error');
+      }
+    };
+  }
+
+  $('btn-submit').onclick = async function () {
+    var user = $('f-user').value.trim();
+    var pw = $('f-pw').value;
+    var pw2 = $('f-pw2').value;
+    var token = $('f-token').value.trim();
+    var remember = $('f-remember').checked;
+
+    $('btn-submit').disabled = true;
+    UI.setStatus($('status'), '处理中…');
+    try {
+      if (Auth.isWorker()) {
+        if (!user || !pw) throw new Error('用户名和密码都要填');
+        await Auth.wLogin(user, pw);
+      } else if (hasAcc) {
+        await Auth.login(pw, { remember: remember });
+      } else {
+        if (!user) throw new Error('用户名不能为空');
+        if (pw !== pw2) throw new Error('两次密码不一致');
+        await Auth.register(user, pw, token, { remember: remember });
+      }
+      UI.toast('登录成功');
+      setTimeout(function () { location.replace(next); }, 300);
+    } catch (e) {
+      var msg = (e && e.name === 'OperationError') ? '密码不正确' : (e.message || '操作失败');
+      UI.setStatus($('status'), msg, 'error');
+      UI.toast(msg, 'error');
+    } finally {
+      $('btn-submit').disabled = false;
+    }
+  };
+
+  $('btn-alt').onclick = async function () {
+    var ok = await UI.confirmBox(
+      Auth.isConfig()
+        ? '只会清除这台设备记住的登录状态，config.js 里的密码不受影响。确定吗？'
+        : '清除本机账号会删掉这台设备上保存的令牌和密码记录，之后需要重新粘贴一次 token。确定吗？'
+    );
+    if (!ok) return;
+    await Auth.reset();
+    UI.toast('已清除，请重新创建账号');
+    location.reload();
+  };
+
+  async function boot() {
+    if (Auth.isWorker()) {
+      $('mode-title').textContent = '服务端账号（Worker 代理）';
+      $('mode-desc').textContent =
+        '登录请求发给 ' + Auth.apiBase() + '，令牌存在服务端，浏览器拿不到。';
+    } else if (Auth.isConfig()) {
+      $('mode-title').textContent = '密码登录';
+      $('mode-desc').textContent =
+        'token 的密文在 config.js 里，密码就是唯一钥匙：任何设备输对密码即可登录。' +
+        '也正因为密文公开，密码要足够长——泄露密码等于泄露整个 gist 写权限。';
+    } else {
+      $('mode-title').textContent = '本机账号';
+      $('mode-desc').textContent =
+        '账号只保存在这台设备的浏览器里（IndexedDB）。令牌用你的密码加密，换设备需要重新粘贴一次 token。';
+    }
+
+    var restored = await Auth.restore().catch(function () { return false; });
+    if (restored) { showLoggedIn(); return; }
+
+    hasAcc = await Auth.hasAccount().catch(function () { return false; });
+    setMode(!hasAcc && !Auth.isWorker());
+    if (hasAcc) {
+      // 已有账号只输密码
+      $('f-user').value = '';
+      $('f-pw').focus();
+    } else {
+      $('f-user').focus();
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

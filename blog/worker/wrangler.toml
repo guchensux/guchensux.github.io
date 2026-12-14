@@ -1,0 +1,7 @@
+name = "blog-api"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+# 改成你的 Pages 地址，必须完全一致（协议+域名，不带路径）
+[vars]
+SITE_ORIGIN = "https://yourname.github.io"
