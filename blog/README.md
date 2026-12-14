@@ -1,4 +1,4 @@
-# test/ —— 仅用 Gist API 的加密博客
+# 仅用 Gist API 的加密博客
 
 一套纯静态、零构建的博客前端：文章存在 Gist，目录存在一个索引 Gist，全部读写都走 `api.github.com`，不依赖 `gist.github.com` 和任何 `raw` 域名。
 
